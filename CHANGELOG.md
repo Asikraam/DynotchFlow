@@ -2,6 +2,12 @@
 
 All notable changes to **DynotchFlow** are documented in this file.
 
+## [1.0.4] — 2026-11-30
+### Fixed & Improved
+- **Reliable Auto-Hide Top Edge Drop-Down (`main.js`, `renderer/app.js`):** Expanded the top-bezel hover sensor (`pt.y <= b.y + 8`, `±210px`), added a `480ms` drop-down hold window (`hoverDropHoldUntil`) and clamped transition shape height (`safeHeight >= 8`) so fast cursor movement never aborts the reveal animation at `75ms` before the pill slides down, and disabled Chromium `backgroundThrottling` (`backgroundThrottling: false`) so `requestAnimationFrame` shape updates never stall while hidden.
+- **Zero Click-Through Lockups (`main.js`):** Added centralized `setMouseIgnore()` enforcement directly inside the cursor polling loop (`touchTopBezel || insideShell`) so hovering the notch always disables `WS_EX_TRANSPARENT` even if forwarded `mouseenter` events drop on Windows.
+- **Tray Left-Click & Shortcut Reveal (`main.js`, `preload.js`, `renderer/app.js`):** Updated `handleTrayClick()` and `onVisibilityToggle` so left-clicking the tray icon (or pressing `Ctrl+Alt+N`) while `autoHideTopEdge` is active immediately reveals and expands the Dynamic Island with a `4.5s` grace window (`revealHoldUntil`) instead of toggling invisibly.
+
 ## [1.0.3] — 2026-11-13
 ### Fixed & Improved
 - **Live Audio Endpoint Re-Binding & Reliable Volume Scroll (`NotchBridge.cs`, `bridge.ps1`):** Added `[PreserveSig]` COM bindings + `GetId`/`GetState` device verification so switching speakers, headphones, HDMI audio, or waking from Windows sleep immediately rebinds CoreAudio to the active default output device instead of staying locked onto a stale endpoint; coalesced burst wheel commands cleanly, retried failed COM calls, and forced authoritative OS volume confirmation after every `vol:set` / `vol:mute`.
