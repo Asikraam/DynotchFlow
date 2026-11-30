@@ -51,6 +51,6 @@ contextBridge.exposeInMainWorld('notchApi', {
   onTopEdgeHover: (cb) => bindChannel('bridge:top-edge-hover', cb),
   onVisibilityToggle: (cb) => {
     ipcRenderer.removeAllListeners('bridge:toggle-visibility');
-    ipcRenderer.on('bridge:toggle-visibility', () => cb());
+    ipcRenderer.on('bridge:toggle-visibility', (_e, data) => cb(data));
   }
 });

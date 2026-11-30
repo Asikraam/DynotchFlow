@@ -360,6 +360,21 @@ function buildNotchShapeRects(left, top, width, height, bottomRadius = 17, wingS
 }
 
 let currentShapeRect = { x: 166, y: 0, width: 224, height: 34, hidden: false };
+let lastIgnoreMouse = null;
+let hoverDropHoldUntil = 0;
+let revealHoldUntil = 0;
+
+function setMouseIgnore(ignore) {
+  if (!win || win.isDestroyed()) return;
+  const next = Boolean(ignore);
+  if (lastIgnoreMouse === next) return;
+  lastIgnoreMouse = next;
+  if (next) {
+    win.setIgnoreMouseEvents(true, { forward: true });
+  } else {
+    win.setIgnoreMouseEvents(false);
+  }
+}
 
 function applyNotchShape(rect) {
   if (!win || win.isDestroyed() || typeof win.setShape !== 'function') return;
@@ -368,12 +383,15 @@ function applyNotchShape(rect) {
       currentShapeRect = { x: 0, y: 0, width: 0, height: 0, hidden: true };
       win.setShape([]);
       if (win.getOpacity() !== 0) win.setOpacity(0);
-      win.setIgnoreMouseEvents(true, { forward: true });
+      setMouseIgnore(true);
       return;
     }
-    currentShapeRect = { ...rect, hidden: false };
-    const rects = buildNotchShapeRects(rect.x, rect.y, rect.width, rect.height, rect.radius, rect.wing);
-    win.setShape(rects);
+    const safeWidth = Math.max(160, Math.round(rect.width || 224));
+    const safeHeight = Math.max(8, Math.round(rect.height || 34));
+    const safeRect = { ...rect, width: safeWidth, height: safeHeight, hidden: false };
+    currentShapeRect = safeRect;
+    const rects = buildNotchShapeRects(safeRect.x, safeRect.y, safeRect.width, safeRect.height, safeRect.radius, safeRect.wing);
+    if (rects.length > 0) win.setShape(rects);
     if (!isHiddenManual && win.getOpacity() !== 1) win.setOpacity(1);
   } catch {}
 }
@@ -700,6 +718,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       spellcheck: false,
+      backgroundThrottling: false,
       v8CacheOptions: 'none',
       enableWebSQL: false
     }
@@ -710,7 +729,7 @@ function createWindow() {
   win.on('page-title-updated', (e) => e.preventDefault());
   win.setAlwaysOnTop(true, 'screen-saver');
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-  win.setIgnoreMouseEvents(true, { forward: true });
+  setMouseIgnore(true);
   applyNotchShape({
     x: Math.round((WIN_W - 224) / 2),
     y: 0,
@@ -749,11 +768,12 @@ function createWindow() {
   setInterval(() => {
     if (!win || win.isDestroyed() || isHiddenManual) return;
     try {
+      const now = Date.now();
       const pt = screen.getCursorScreenPoint();
       const b = cachedBounds;
       const winX = Math.round(b.x + (b.width - WIN_W) / 2 + Number(config.offsetX || 0));
       const centerX = b.x + b.width / 2 + Number(config.offsetX || 0);
-      const touchTopBezel = pt.y <= b.y + 4 && Math.abs(pt.x - centerX) <= 190;
+      const touchTopBezel = pt.y <= b.y + 8 && Math.abs(pt.x - centerX) <= 210;
 
       let insideShell = false;
       if (!currentShapeRect.hidden && currentShapeRect.width > 0 && currentShapeRect.height > 0) {
@@ -761,14 +781,26 @@ function createWindow() {
         const sRight = winX + currentShapeRect.x + currentShapeRect.width + 10;
         const sBottom = b.y + currentShapeRect.y + currentShapeRect.height + 12;
         insideShell = pt.x >= sLeft && pt.x <= sRight && pt.y >= b.y && pt.y <= sBottom;
+      } else if (now < hoverDropHoldUntil) {
+        const pillH = Number(config.pillHeight || 40);
+        insideShell = Math.abs(pt.x - centerX) <= 210 && pt.y >= b.y && pt.y <= b.y + pillH + 24;
+      }
+
+      if (touchTopBezel || insideShell) {
+        setMouseIgnore(false);
+      } else if (!isExpanded && now >= revealHoldUntil) {
+        setMouseIgnore(true);
       }
 
       if (touchTopBezel && (!wasInsideZone || currentShapeRect.hidden)) {
         wasInsideZone = true;
+        hoverDropHoldUntil = now + 480;
+        if (win.getOpacity() !== 1) win.setOpacity(1);
         sendToRenderer('bridge:top-edge-hover', true);
       } else if (insideShell) {
         wasInsideZone = true;
-      } else if (!touchTopBezel && !insideShell && (wasInsideZone || isExpanded)) {
+        revealHoldUntil = 0;
+      } else if (!touchTopBezel && !insideShell && (wasInsideZone || isExpanded) && now >= hoverDropHoldUntil && now >= revealHoldUntil) {
         wasInsideZone = false;
         sendToRenderer('bridge:top-edge-hover', false);
       }
@@ -837,19 +869,43 @@ function createTray() {
     }
   ]);
   tray.setContextMenu(menu);
-  tray.on('click', () => toggleVisibility());
+  tray.on('click', () => handleTrayClick());
+}
+
+function revealNotchFromTrigger() {
+  if (!win || win.isDestroyed()) return;
+  isHiddenManual = false;
+  revealHoldUntil = Date.now() + 4500;
+  win.setOpacity(1);
+  win.showInactive();
+  win.setAlwaysOnTop(true, 'screen-saver');
+  setMouseIgnore(false);
+}
+
+function handleTrayClick() {
+  if (!win || win.isDestroyed()) return;
+  if (isHiddenManual || config.autoHideTopEdge) {
+    if (config.autoHideTopEdge && !isHiddenManual && isExpanded) {
+      revealHoldUntil = 0;
+      sendToRenderer('bridge:toggle-visibility', { toggleExpand: true });
+      return;
+    }
+    revealNotchFromTrigger();
+    sendToRenderer('bridge:toggle-visibility', { reveal: true });
+    return;
+  }
+  toggleVisibility();
 }
 
 function toggleVisibility() {
   if (!win || win.isDestroyed()) return;
   isHiddenManual = !isHiddenManual;
   if (isHiddenManual) {
+    revealHoldUntil = 0;
     win.hide();
   } else {
-    win.setOpacity(1);
-    win.showInactive();
-    win.setAlwaysOnTop(true, 'screen-saver');
-    sendToRenderer('bridge:toggle-visibility');
+    revealNotchFromTrigger();
+    sendToRenderer('bridge:toggle-visibility', { reveal: Boolean(config.autoHideTopEdge) });
   }
 }
 
@@ -867,12 +923,7 @@ function toggleAutoHideTop() {
 
 function setupIpc() {
   ipcMain.on('notch:mouse-interactive', (_e, interactive) => {
-    if (!win || win.isDestroyed()) return;
-    if (interactive) {
-      win.setIgnoreMouseEvents(false);
-    } else {
-      win.setIgnoreMouseEvents(true, { forward: true });
-    }
+    setMouseIgnore(!interactive);
   });
 
   ipcMain.on('notch:expanded-state', (_e, expanded) => {

@@ -421,14 +421,15 @@ function syncWindowShape() {
     return;
   }
   const rad = isExpanded ? 24 : (isSchedAlertActive ? 20 : Math.round((Number(config.pillHeight) || 34) / 2));
-  const key = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.bottom)},${rad}`;
+  const safeHeight = Math.max(8, r.bottom);
+  const key = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(safeHeight)},${rad}`;
   if (key !== lastShapeKey) {
     lastShapeKey = key;
     window.notchApi.updateShape({
       x: r.left,
       y: Math.max(0, r.top),
       width: r.width,
-      height: Math.max(0, r.bottom),
+      height: safeHeight,
       radius: rad,
       wing: 12
     });
@@ -1831,7 +1832,24 @@ window.notchApi.onShelfUpdate((d) => {
   renderShelfUi();
 });
 
-window.notchApi.onVisibilityToggle(() => {
+window.notchApi.onVisibilityToggle((data) => {
+  if (data && data.toggleExpand) {
+    if (isExpanded) {
+      isPinned = false;
+      document.getElementById('btn-pin')?.classList.remove('active');
+      collapseNotch();
+    } else {
+      window.notchApi.setMouseInteractive(true);
+      expandNotch();
+    }
+    return;
+  }
+  if (data && data.reveal) {
+    suppressHoverUntil = 0;
+    window.notchApi.setMouseInteractive(true);
+    expandNotch();
+    return;
+  }
   syncNotchClass();
 });
 
