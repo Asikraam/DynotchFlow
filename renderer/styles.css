@@ -367,7 +367,7 @@ button, input {
   color: #ffffff;
   letter-spacing: -0.1px;
   text-align: center;
-  animation: lyric-fade-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: lyric-fade-in 0.09s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .pill-lyric-text.marquee {
@@ -377,7 +377,7 @@ button, input {
 }
 
 @keyframes lyric-fade-in {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0.35; transform: translateY(2px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
@@ -898,7 +898,7 @@ input[type="range"]::-webkit-slider-thumb {
   line-height: 1.42;
   color: rgba(255, 255, 255, 0.28);
   cursor: pointer;
-  transition: color 0.25s ease, transform 0.25s ease, font-size 0.22s ease, background 0.16s ease, padding 0.16s ease;
+  transition: color 0.14s ease, transform 0.14s ease, font-size 0.12s ease, background 0.12s ease, padding 0.12s ease;
   padding: 1px 0;
   border-radius: 6px;
 }

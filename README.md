@@ -38,8 +38,8 @@ Pick the package that fits you from [**GitHub Releases**](https://github.com/Asi
 
 | Platform | File | Who It Is For |
 | :--- | :--- | :--- |
-| **Windows 10 / 11 (x64)** | [`DynotchFlow-Setup-v1.0.4-win-x64.exe`](https://github.com/Asikraam/DynotchFlow/releases/latest) | **Recommended** — 1-click installer (creates Desktop & Start Menu shortcuts) |
-| **Windows 10 / 11 (x64)** | [`DynotchFlow-v1.0.4-win-x64-Portable.zip`](https://github.com/Asikraam/DynotchFlow/releases/latest) | **Portable** — Extract anywhere and run `DynotchFlow.exe` with no install |
+| **Windows 10 / 11 (x64)** | [`DynotchFlow-Setup-v1.0.5-win-x64.exe`](https://github.com/Asikraam/DynotchFlow/releases/latest) | **Recommended** — 1-click installer (creates Desktop & Start Menu shortcuts) |
+| **Windows 10 / 11 (x64)** | [`DynotchFlow-v1.0.5-win-x64-Portable.zip`](https://github.com/Asikraam/DynotchFlow/releases/latest) | **Portable** — Extract anywhere and run `DynotchFlow.exe` with no install |
 | **macOS / Linux** | *Source UI only* | Renderer runs from source; Cocoa/MPRIS2 bridges are on the roadmap |
 
 ### How to Install (No Coding Required)
@@ -49,19 +49,19 @@ $r = Invoke-RestMethod "https://api.github.com/repos/Asikraam/DynotchFlow/releas
 ```
 
 Or install manually:
-1. Download **`DynotchFlow-Setup-v1.0.4-win-x64.exe`** *(or the Portable `.zip`)* from [**Releases**](https://github.com/Asikraam/DynotchFlow/releases/latest).
-2. Double-click the `.exe` to install and launch immediately. *(Updating from `v1.0.0`–`v1.0.3`? Just run the new `.exe` directly — your settings, city & calendars stay untouched!)*
+1. Download **`DynotchFlow-Setup-v1.0.5-win-x64.exe`** *(or the Portable `.zip`)* from [**Releases**](https://github.com/Asikraam/DynotchFlow/releases/latest).
+2. Double-click the `.exe` to install and launch immediately. *(Updating from `v1.0.0`–`v1.0.4`? Just run the new `.exe` directly — your settings, city & calendars stay untouched!)*
 3. *(Optional)* Verify the download checksum below.
 
 > **Seeing "Windows protected your PC"?** Open-source indie apps without a paid commercial certificate trigger Windows SmartScreen initially. Click **More info** → **Run anyway**, verify the SHA-256 checksum below, or inspect every build publicly in [**GitHub Actions**](https://github.com/Asikraam/DynotchFlow/actions).
 
 <details>
-<summary>SHA-256 Checksums (<code>v1.0.4</code> Windows x64 · Released <code>2026-11-30</code>)</summary>
+<summary>SHA-256 Checksums (<code>v1.0.5</code> Windows x64 · Released <code>2026-12-07</code>)</summary>
 
 | Artifact | SHA-256 |
 | :--- | :--- |
-| `DynotchFlow-Setup-v1.0.4-win-x64.exe` | `B70C343646D4ADB6B05B389C2B26ECE3711949EA58C312860D766BE4A9D9DF64` |
-| `DynotchFlow-v1.0.4-win-x64-Portable.zip` | `7A45DCD8E0AF6291E217ACEC48011EFCA1A20517D5BF29A953237F41737971B1` |
+| `DynotchFlow-Setup-v1.0.5-win-x64.exe` | `F93D3804CA800689BD7788E812F628ADC92CDD87F81DEFB29A2CFD7EF0F2684D` |
+| `DynotchFlow-v1.0.5-win-x64-Portable.zip` | `5C53D8FF9442F7AA2A4886E2B0CFDC761580F7AD936FABC75ACC656CD817AE54` |
 
 </details>
 
@@ -147,7 +147,7 @@ On first launch outside Indonesia, DynotchFlow automatically resolves your local
 | `Ctrl + Alt + N` | Quickly toggle island visibility on/off |
 | `Mouse Scroll` over pill | Step Windows master volume cleanly by `±2` |
 | `POST http://127.0.0.1:17420/push` | Push custom JSON toast alerts (`{"title":"Build Done","body":"Passed all checks","accent":"#38bdf8","duration":4500}`) |
-| `GET http://127.0.0.1:17420/health` | Local health check (`{"ok":true,"app":"DynotchFlow","version":"1.0.4"}`) |
+| `GET http://127.0.0.1:17420/health` | Local health check (`{"ok":true,"app":"DynotchFlow","version":"1.0.5"}`) |
 
 > All cross-origin browser requests (`Origin`, `OPTIONS`, `Sec-Fetch-Site: cross-site`) are automatically blocked with `HTTP 403` so external websites cannot spoof local notifications.
 

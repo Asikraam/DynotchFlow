@@ -621,7 +621,7 @@ function startWebhookServer() {
       return;
     }
     if (req.method === 'GET' && req.url === '/health') {
-      res.end(JSON.stringify({ ok: true, app: 'DynotchFlow', version: '1.0.4' }));
+      res.end(JSON.stringify({ ok: true, app: 'DynotchFlow', version: '1.0.5' }));
       return;
     }
     if (req.method === 'POST' && req.url === '/push') {

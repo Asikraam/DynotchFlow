@@ -595,6 +595,10 @@ public static class Program {
                                 thumbOut = ReadThumbBase64(props.Thumbnail, ref lastThumbSig);
                             }
                         }
+                        try {
+                            tl = s.GetTimelineProperties();
+                            if (tl != null) dur = Math.Max(0.0, (tl.EndTime - tl.StartTime).TotalSeconds);
+                        } catch {}
                     }
 
                     double pos = tl != null ? (tl.Position - tl.StartTime).TotalSeconds : 0.0;
@@ -612,7 +616,7 @@ public static class Program {
                         || (statusStr != lastSentStatus)
                         || (lastTrackKey != lastSentTrack)
                         || (fs != lastSentFs)
-                        || (Math.Abs(pos - lastSentPos) > 0.45);
+                        || (Math.Abs(pos - lastSentPos) > 0.25);
 
                     if (shouldEmit) {
                         lastSentStatus = statusStr;
@@ -622,7 +626,7 @@ public static class Program {
                         if (thumbOut != null) {
                             Console.Out.WriteLine(string.Format(
                                 CultureInfo.InvariantCulture,
-                                "{{\"type\":\"media\",\"active\":{0},\"title\":\"{1}\",\"artist\":\"{2}\",\"album\":\"{3}\",\"app\":\"{4}\",\"status\":\"{5}\",\"position\":{6:0.##},\"duration\":{7:0.##},\"fullscreen\":{8},\"ts\":{9},\"thumbnail\":\"{10}\"}}",
+                                "{{\"type\":\"media\",\"active\":{0},\"title\":\"{1}\",\"artist\":\"{2}\",\"album\":\"{3}\",\"app\":\"{4}\",\"status\":\"{5}\",\"position\":{6:0.###},\"duration\":{7:0.##},\"fullscreen\":{8},\"ts\":{9},\"thumbnail\":\"{10}\"}}",
                                 active ? "true" : "false",
                                 JsonEsc(cachedTitle), JsonEsc(cachedArtist), JsonEsc(cachedAlbum), JsonEsc(appId),
                                 JsonEsc(statusStr), pos, dur, fs ? "true" : "false", ts, JsonEsc(thumbOut)
@@ -630,7 +634,7 @@ public static class Program {
                         } else {
                             Console.Out.WriteLine(string.Format(
                                 CultureInfo.InvariantCulture,
-                                "{{\"type\":\"media\",\"active\":{0},\"title\":\"{1}\",\"artist\":\"{2}\",\"album\":\"{3}\",\"app\":\"{4}\",\"status\":\"{5}\",\"position\":{6:0.##},\"duration\":{7:0.##},\"fullscreen\":{8},\"ts\":{9}}}",
+                                "{{\"type\":\"media\",\"active\":{0},\"title\":\"{1}\",\"artist\":\"{2}\",\"album\":\"{3}\",\"app\":\"{4}\",\"status\":\"{5}\",\"position\":{6:0.###},\"duration\":{7:0.##},\"fullscreen\":{8},\"ts\":{9}}}",
                                 active ? "true" : "false",
                                 JsonEsc(cachedTitle), JsonEsc(cachedArtist), JsonEsc(cachedAlbum), JsonEsc(appId),
                                 JsonEsc(statusStr), pos, dur, fs ? "true" : "false", ts
@@ -659,7 +663,7 @@ public static class Program {
             }
 
             Console.Out.Flush();
-            int waitMs = (s != null && statusStr == "Playing") ? 300 : 700;
+            int waitMs = (s != null && statusStr == "Playing") ? 160 : 700;
             wakeEvent.Wait(waitMs);
         }
     }

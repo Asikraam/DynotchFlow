@@ -915,13 +915,18 @@ function getLyricTempoScale(durSec) {
   return 1.0;
 }
 
-function resolveVocalLyricState(lines, syncPos) {
+function getLyricLeadSec() {
+  const rawApp = String(mediaState.app || '');
+  return /msedge|chrome|brave|firefox|mozilla|opera|vivaldi|\barc\b|\bzen\b/i.test(rawApp) ? 0.38 : 0.28;
+}
+
+function resolveVocalLyricState(lines, syncPos, leadSec = 0.28) {
   if (!Array.isArray(lines) || lines.length === 0) {
     return { activeIdx: -1, passedIdx: -1, endT: 0 };
   }
   let cand = -1;
   for (let i = 0; i < lines.length; i++) {
-    if (syncPos + 0.15 >= lines[i].time) cand = i;
+    if (syncPos + leadSec >= lines[i].time) cand = i;
     else break;
   }
   if (cand < 0) {
@@ -941,7 +946,7 @@ function resolveVocalLyricState(lines, syncPos) {
   } else {
     naturalEnd = nextLine.time;
   }
-  if ((syncPos + 0.12) > naturalEnd) {
+  if ((syncPos + Math.max(0.12, leadSec - 0.04)) > naturalEnd) {
     return { activeIdx: -1, passedIdx: cand, endT: naturalEnd };
   }
   return {
@@ -951,20 +956,17 @@ function resolveVocalLyricState(lines, syncPos) {
   };
 }
 
-// 120ms lyric & timeline interpolation ticker (throttled idle clock & zero ReferenceError)
+// 45ms lyric & timeline interpolation ticker (throttled idle clock & snappy vocal sync)
 let clockSubTick = 0;
 let lastRenderedPosSec = -1;
 
-setInterval(() => {
-  clockSubTick++;
-  if (clockSubTick % 20 === 1) {
-    updateClockAndAlert();
-  }
+function tickLiveLyrics() {
   if (!mediaState.active) return;
 
   const pos = currentPlaybackPos();
   const dur = Math.max(0, mediaState.duration || 0);
   const syncPos = pos * getLyricTempoScale(dur);
+  const leadSec = getLyricLeadSec();
   if (!isSeeking && isExpanded) {
     timeCurEl.textContent = fmtSec(pos);
     timeTotEl.textContent = isHoveringScrubber
@@ -974,7 +976,7 @@ setInterval(() => {
   }
 
   const lines = lyricsState.lines || [];
-  const { activeIdx: idx, passedIdx, endT } = resolveVocalLyricState(lines, syncPos);
+  const { activeIdx: idx, passedIdx, endT } = resolveVocalLyricState(lines, syncPos, leadSec);
 
   // Collapsed pill holds steady on track metadata during intro, long instrumental solos & outro
   const cleanMeta = cleanTrackDisplay(mediaState.title, mediaState.artist);
@@ -996,7 +998,7 @@ setInterval(() => {
 
   if (idx >= 0 && cachedLyricNodes[idx] && lines[idx]) {
     const startT = lines[idx].time;
-    const pct = Math.max(0, Math.min(100, ((syncPos + 0.15 - startT) / Math.max(0.4, endT - startT)) * 100));
+    const pct = Math.max(0, Math.min(100, ((syncPos + leadSec - startT) / Math.max(0.4, endT - startT)) * 100));
     cachedLyricNodes[idx].style.setProperty('--karaoke-pct', `${pct.toFixed(1)}%`);
   }
 
@@ -1011,7 +1013,15 @@ setInterval(() => {
     });
     if (isExpanded && idx >= 0) scrollActiveLyricIntoView(false);
   }
-}, 120);
+}
+
+setInterval(() => {
+  clockSubTick++;
+  if (clockSubTick % 55 === 1) {
+    updateClockAndAlert();
+  }
+  tickLiveLyrics();
+}, 45);
 
 function flashHud(iconHtml, label, pct, durationMs = 2200) {
   if (isSchedAlertActive) return; // Keep priority on Schedule / Adzan Alert Banner
@@ -1795,11 +1805,13 @@ window.notchApi.onMediaUpdate((d) => {
   }
   mediaState = d;
   renderMediaUi();
+  tickLiveLyrics();
 });
 
 window.notchApi.onLyricsUpdate((d) => {
   lyricsState = d || { found: false, lines: [], plain: [] };
   renderLyricsList();
+  tickLiveLyrics();
 });
 
 window.notchApi.onVolumeUpdate((d) => {

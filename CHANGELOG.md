@@ -2,6 +2,10 @@
 
 All notable changes to **DynotchFlow** are documented in this file.
 
+## [1.0.5] — 2026-12-07
+### Fixed & Improved
+- **Snappier Vocal-Synced Lyrics (`NotchBridge.cs`, `renderer/app.js`, `renderer/styles.css`):** Tightened `Playing` GSMTC polling from `300ms` → `160ms`, refreshed `GetTimelineProperties()` after metadata/thumbnail reads, raised position precision to 3 decimals, shortened the lyric evaluation ticker from `120ms` → `45ms` with immediate tick on incoming media/lyrics updates, added adaptive vocal lead compensation (`+0.38s` for Chromium/browser GSMTC, `+0.28s` for native players), and sped up pill lyric entrance (`lyric-fade-in` `0.09s` from `opacity: 0.35`) so lines appear cleanly on the vocal beat without lag.
+
 ## [1.0.4] — 2026-11-30
 ### Fixed & Improved
 - **Reliable Auto-Hide Top Edge Drop-Down (`main.js`, `renderer/app.js`):** Expanded the top-bezel hover sensor (`pt.y <= b.y + 8`, `±210px`), added a `480ms` drop-down hold window (`hoverDropHoldUntil`) and clamped transition shape height (`safeHeight >= 8`) so fast cursor movement never aborts the reveal animation at `75ms` before the pill slides down, and disabled Chromium `backgroundThrottling` (`backgroundThrottling: false`) so `requestAnimationFrame` shape updates never stall while hidden.
