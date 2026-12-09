@@ -1954,6 +1954,9 @@ document.getElementById('chk-hover-expand')?.addEventListener('change', (e) => {
 document.getElementById('chk-notifications')?.addEventListener('change', (e) => {
   window.notchApi.saveConfig({ showNotifications: e.target.checked });
 });
+document.getElementById('btn-win-notif')?.addEventListener('click', () => {
+  window.notchApi.openWinNotifSettings?.();
+});
 document.querySelectorAll('[data-notif-mode]').forEach(btn => {
   btn.addEventListener('click', () => {
     const mode = ['full', 'sender', 'minimal'].includes(btn.dataset.notifMode) ? btn.dataset.notifMode : 'full';

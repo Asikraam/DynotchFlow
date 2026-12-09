@@ -137,6 +137,11 @@ On first launch outside Indonesia, DynotchFlow automatically resolves your local
 2. Your own default browser opens **your** Google Calendar settings (`calendar.google.com`) — zero shared accounts or preloaded credentials. Scroll down to **Secret address in iCal format** → click **Copy**.
 3. DynotchFlow automatically grabs the copied URL and syncs every 5 minutes *(also supports `webcal://` Apple/Outlook feeds, multiple `.ics` URLs separated by commas/spaces, or offline `+ Event` reminders)*.
 
+### 3. App Notifications (WhatsApp Web, Gemini, Telegram, Discord)
+1. Allow browser notifications for `web.whatsapp.com` (and enable **Desktop notifications** inside WhatsApp Web Settings).
+2. In DynotchFlow **`⚙` Settings → App Notifications**, choose **`Full` / `Sender` / `Minimal`**.
+3. Click **`Win Notif`** to open Windows Notification Settings — optionally uncheck *Show notification banners* (keep *Show notifications in notification center* ON) so alerts appear **only** on DynotchFlow without bottom-right duplicates.
+
 ---
 
 ## ⌨️ Shortcuts & Local Push API

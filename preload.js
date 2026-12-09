@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('notchApi', {
   removeLocalEvent: (id) => ipcRenderer.invoke('notch:event-remove', id),
   connectGoogleCalendar: () => ipcRenderer.invoke('notch:connect-gcal'),
   openExternalUrl: (url) => ipcRenderer.send('notch:open-external', url),
+  openWinNotifSettings: () => ipcRenderer.send('notch:open-win-notif'),
   notifySchedule: (payload) => ipcRenderer.invoke('notch:notify-schedule', payload),
   testWebhook: () => ipcRenderer.invoke('notch:test-webhook'),
   checkUpdate: () => ipcRenderer.invoke('notch:check-update'),

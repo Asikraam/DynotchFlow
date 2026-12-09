@@ -69,6 +69,9 @@ Atau unduh manual:
   1. Buka tab **Calendar** → klik **Connect Google Calendar (.ics)** *(atau **`⚙` → Get Link**)*.
   2. Browser bawaan akan membuka halaman pengaturan Google Calendar milik **akun Google pengguna itu sendiri** *(tanpa akun/kredensial terpasang di repo)*. Pilih kalendermu → gulir ke **Secret address in iCal format** → klik **Copy**.
   3. DynotchFlow langsung mendeteksi link dari clipboard dan sinkron otomatis tiap 5 menit *(mendukung Google `.ics`, `webcal://` Outlook/iCloud, banyak link sekaligus, serta acara offline `+ Event`)*.
+- **Notifikasi WhatsApp Web, Gemini, Telegram & Discord di Dynotch:**
+  1. Izinkan **Notifications** untuk `web.whatsapp.com` di browser dan aktifkan **Desktop notifications** di Settings WhatsApp Web.
+  2. Di **`⚙` Settings → App Notifications**, pilih gaya **`Full` / `Sender` / `Minimal`**, lalu klik **`Win Notif`** jika ingin mematikan *Show notification banners* (biarkan *Show notifications in notification center* ON) supaya notif hanya tampil di Dynotch atas tanpa pojok kanan bawah.
 
 ---
 

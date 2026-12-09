@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
+using Microsoft.Win32;
 using Windows.Media.Control;
 using Windows.Storage.Streams;
 
@@ -255,7 +256,21 @@ public static class Program {
         } catch { return 0; }
     }
 
+    private static void EnsureWinNotificationsEnabled() {
+        try {
+            using (RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\PushNotifications")) {
+                if (key != null) {
+                    object val = key.GetValue("ToastEnabled");
+                    if (val != null && Convert.ToInt32(val) == 0) {
+                        key.SetValue("ToastEnabled", 1, RegistryValueKind.DWord);
+                    }
+                }
+            }
+        } catch {}
+    }
+
     private static void InitNotifWatcher() {
+        EnsureWinNotificationsEnabled();
         try {
             string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "Windows", "Notifications");
             wpnDbPath = Path.Combine(dir, "wpndatabase.db");
@@ -755,6 +770,8 @@ public static class Program {
                         }
                     } else if (cmdLine.StartsWith("win:expanded:")) {
                         isNotchExpanded = cmdLine.EndsWith("1");
+                    } else if (cmdLine == "notif:ensure") {
+                        EnsureWinNotificationsEnabled();
                     } else if (cmdLine == "mem:trim" || cmdLine.StartsWith("mem:trim:")) {
                         if (!isNotchExpanded) TrimMemoryFootprint();
                     }

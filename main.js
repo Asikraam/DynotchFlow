@@ -1249,6 +1249,7 @@ function setupIpc() {
     saveJson(CONFIG_PATH, config);
     if (config.offsetX !== prevOffset) positionWindow();
     if (config.autostart !== prevAutostart) applyAutostart(config.autostart);
+    if (partial.showNotifications === true) sendBridgeCommand('notif:ensure');
     sendToRenderer('bridge:config', config);
     if (needExternalRefresh) refreshExternalData();
     return config;
@@ -1366,6 +1367,13 @@ function setupIpc() {
   ipcMain.on('notch:open-external', (_e, url) => {
     if (url && /^https?:\/\//i.test(String(url))) {
       shell.openExternal(String(url));
+    }
+  });
+
+  ipcMain.on('notch:open-win-notif', () => {
+    if (process.platform === 'win32') {
+      sendBridgeCommand('notif:ensure');
+      shell.openExternal('ms-settings:notifications');
     }
   });
 
