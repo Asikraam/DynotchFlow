@@ -134,7 +134,12 @@ function Ensure-Git {
 
 $hasGit = Ensure-Git
 $npmCmd = Ensure-NodeAndNpm
-$targetDir = Join-Path (Get-Location) "DynotchFlow"
+$baseDir = (Get-Location).Path
+if ($env:WINDIR -and $baseDir.StartsWith($env:WINDIR, [System.StringComparison]::OrdinalIgnoreCase)) {
+    $baseDir = $env:USERPROFILE
+    Write-Host "[!] Avoiding Windows system directory; installing to $baseDir\DynotchFlow instead." -ForegroundColor Yellow
+}
+$targetDir = Join-Path $baseDir "DynotchFlow"
 
 if ($hasGit) {
     if (Test-Path (Join-Path $targetDir ".git")) {
@@ -153,17 +158,30 @@ if ($hasGit) {
     $extractRoot = Join-Path $env:TEMP "DynotchFlow-extract"
     if (Test-Path $extractRoot) { Remove-Item $extractRoot -Recurse -Force }
     Write-Host "[+] Downloading DynotchFlow source ZIP..." -ForegroundColor Cyan
+    $ProgressPreference = 'SilentlyContinue'
     Invoke-WebRequest -Uri "https://github.com/Asikraam/DynotchFlow/archive/refs/heads/main.zip" -OutFile $zipPath -UseBasicParsing
     Expand-Archive -Path $zipPath -DestinationPath $extractRoot -Force
+    $extractedDir = Join-Path $extractRoot "DynotchFlow-main"
     if (-not (Test-Path $targetDir)) {
-        Move-Item (Join-Path $extractRoot "DynotchFlow-main") $targetDir
+        Move-Item $extractedDir $targetDir
+    } else {
+        Write-Host "[+] Updating existing DynotchFlow folder..." -ForegroundColor Cyan
+        Copy-Item (Join-Path $extractedDir "*") -Destination $targetDir -Recurse -Force
     }
 }
 
 Set-Location $targetDir
 Write-Host "[+] Installing npm dependencies..." -ForegroundColor Cyan
-& $npmCmd install
+& $npmCmd install --foreground-scripts
 if ($LASTEXITCODE -ne 0) { throw "npm install failed." }
+
+$electronPathTxt = Join-Path $targetDir "node_modules\electron\path.txt"
+$electronInstallJs = Join-Path $targetDir "node_modules\electron\install.js"
+if ((-not (Test-Path $electronPathTxt)) -and (Test-Path $electronInstallJs)) {
+    Write-Host "[+] Finalizing Electron binary download..." -ForegroundColor Cyan
+    node $electronInstallJs
+    if ($LASTEXITCODE -ne 0) { throw "Electron binary download failed. Try the standalone Setup .exe from GitHub Releases." }
+}
 
 Write-Host "[+] Launching DynotchFlow..." -ForegroundColor Green
 & $npmCmd start
