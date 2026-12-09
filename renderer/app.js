@@ -256,13 +256,155 @@ function getNextCountdown() {
   return null;
 }
 
-function flashScheduleAlert(badgeText, titleText, timeText, color = '#38bdf8', url = '', alsoNative = true) {
+const NOTIF_BRANDS = {
+  whatsapp: {
+    c1: '#25D366',
+    c2: '#128C7E',
+    svg: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.78 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.79 14.01c-.24.68-1.42 1.3-1.96 1.38-.51.08-1.15.11-1.86-.12-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.29-5.06-4.49-.15-.2-1.21-1.61-1.21-3.07s.76-2.18 1.04-2.48c.27-.3.6-.37.8-.37h.58c.19 0 .44-.07.69.52.25.6.86 2.09.93 2.24.08.15.13.33.03.53-.1.2-.15.33-.3.5-.15.18-.32.4-.45.53-.15.15-.31.31-.13.61.18.3.79 1.3 1.7 2.11 1.17 1.04 2.15 1.37 2.45 1.52.3.15.48.13.65-.08.18-.2.75-.88.95-1.18.2-.3.4-.25.68-.15.27.1 1.75.83 2.05.98.3.15.5.22.58.35.07.12.07.72-.17 1.4z"/></svg>`
+  },
+  gemini: {
+    c1: '#4285F4',
+    c2: '#A855F7',
+    svg: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c.78 5.28 4.72 9.22 10 10-5.28.78-9.22 4.72-10 10-.78-5.28-4.72-9.22-10-10 5.28-.78 9.22-4.72 10-10z"/></svg>`
+  },
+  antigravity: {
+    c1: '#38BDF8',
+    c2: '#6366F1',
+    svg: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5L4.5 20.2h3.4l1.7-4.2h4.8l1.7 4.2h3.4L12 2.5zm-1.2 10.6L12 10l1.2 3.1h-2.4z"/><circle cx="19" cy="5.5" r="2"/></svg>`
+  },
+  chatgpt: {
+    c1: '#10A37F',
+    c2: '#0D8A6B',
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 3a4.5 4.5 0 0 1 4.5 4.5V12M21 12a4.5 4.5 0 0 1-4.5 4.5H12M12 21a4.5 4.5 0 0 1-4.5-4.5V12M3 12a4.5 4.5 0 0 1 4.5-4.5H12"/></svg>`
+  },
+  telegram: {
+    c1: '#2AABEE',
+    c2: '#229ED9',
+    svg: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.4 4.3c.3-.9-.5-1.6-1.4-1.3L3.1 9.5c-1 .4-.9 1.8.1 2.1l4.2 1.3 1.6 5c.2.7 1.1.9 1.6.4l2.4-2.3 4.3 3.2c.7.5 1.7.1 1.9-.7l2.2-14.2zM9.6 13.7l8.2-6.1-6.5 7.7-.3 2.5-1.1-3.5-.3-.6z"/></svg>`
+  },
+  discord: {
+    c1: '#5865F2',
+    c2: '#4752C4',
+    svg: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.5 5.4A16.5 16.5 0 0 0 15.4 4l-.5 1a15 15 0 0 0-5.8 0L8.6 4A16.5 16.5 0 0 0 4.5 5.4C2 9.2 1.3 13 1.7 16.7a16.8 16.8 0 0 0 5.1 2.6l1.1-1.8c-.6-.2-1.2-.5-1.7-.9l.4-.3a11.7 11.7 0 0 0 10.8 0l.4.3c-.5.4-1.1.7-1.7.9l1.1 1.8a16.8 16.8 0 0 0 5.1-2.6c.4-4.3-.7-8-2.8-11.3zM8.7 14.4c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2zm6.6 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2z"/></svg>`
+  },
+  gmail: {
+    c1: '#EA4335',
+    c2: '#C5221F',
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5L12 13l8.5-6.5"/></svg>`
+  },
+  mail: {
+    c1: '#0078D4',
+    c2: '#005A9E',
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>`
+  },
+  instagram: {
+    c1: '#E1306C',
+    c2: '#F77737',
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>`
+  },
+  youtube: {
+    c1: '#FF0033',
+    c2: '#CC0022',
+    svg: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.9 4.7 12 4.7 12 4.7s-5.9 0-7.6.5a2.8 2.8 0 0 0-2 2C2 9 2 12 2 12s0 3 .4 4.8a2.8 2.8 0 0 0 2 2c1.7.5 7.6.5 7.6.5s5.9 0 7.6-.5a2.8 2.8 0 0 0 2-2c.4-1.8.4-4.8.4-4.8s0-3-.4-4.8zM10 15.2V8.8l5.3 3.2-5.3 3.2z"/></svg>`
+  },
+  spotify: {
+    c1: '#1DB954',
+    c2: '#15803D',
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 9.5c4.5-1.3 10-1 14 1.2"/><path d="M6.5 13.5c3.6-1 8-.7 11.2 1"/><path d="M8 17.2c2.7-.7 6-.5 8.5.7"/></svg>`
+  },
+  slack: {
+    c1: '#E01E5A',
+    c2: '#611F69',
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="9" y1="4" x2="9" y2="20"/><line x1="15" y1="4" x2="15" y2="20"/><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/></svg>`
+  },
+  calendar: {
+    c1: '#38BDF8',
+    c2: '#2563EB',
+    svg: ICONS.calendar
+  },
+  bell: {
+    c1: '#38BDF8',
+    c2: '#6366F1',
+    svg: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`
+  }
+};
+
+function resolveNotifBrand(badgeText, fallbackColor) {
+  const b = String(badgeText || '').toLowerCase();
+  if (b.includes('whatsapp') || b.includes('line')) return NOTIF_BRANDS.whatsapp;
+  if (b.includes('gemini')) return NOTIF_BRANDS.gemini;
+  if (b.includes('antigravity')) return NOTIF_BRANDS.antigravity;
+  if (b.includes('chatgpt') || b.includes('openai')) return NOTIF_BRANDS.chatgpt;
+  if (b.includes('telegram')) return NOTIF_BRANDS.telegram;
+  if (b.includes('discord')) return NOTIF_BRANDS.discord;
+  if (b.includes('gmail')) return NOTIF_BRANDS.gmail;
+  if (b.includes('mail') || b.includes('outlook')) return NOTIF_BRANDS.mail;
+  if (b.includes('instagram')) return NOTIF_BRANDS.instagram;
+  if (b.includes('youtube')) return NOTIF_BRANDS.youtube;
+  if (b.includes('spotify')) return NOTIF_BRANDS.spotify;
+  if (b.includes('slack') || b.includes('teams')) return NOTIF_BRANDS.slack;
+  if (b.includes('prayer') || b.includes('reminder') || b.includes('event') || b.includes('starting')) {
+    return { c1: fallbackColor || NOTIF_BRANDS.calendar.c1, c2: fallbackColor || NOTIF_BRANDS.calendar.c2, svg: NOTIF_BRANDS.calendar.svg };
+  }
+  return { c1: fallbackColor || NOTIF_BRANDS.bell.c1, c2: NOTIF_BRANDS.bell.c2, svg: NOTIF_BRANDS.bell.svg };
+}
+
+let notifBurstCount = 0;
+let activeAlertStyle = 'full'; // 'full' | 'sender' | 'minimal'
+
+function dismissScheduleAlert() {
+  const alertEl = document.getElementById('pill-sched-alert');
+  clearTimeout(schedAlertTimer);
+  isSchedAlertActive = false;
+  notifBurstCount = 0;
+  activeAlertStyle = 'full';
+  shell.classList.remove('notif-pop');
+  if (alertEl) {
+    alertEl.classList.add('hidden');
+    alertEl.classList.remove('compact-pill', 'minimal-pill');
+  }
+  if (isHudActive) {
+    document.getElementById('pill-hud').classList.remove('hidden');
+  } else if (mediaState.active) {
+    document.getElementById('pill-media').classList.remove('hidden');
+  } else {
+    document.getElementById('pill-idle').classList.remove('hidden');
+  }
+  syncNotchClass();
+}
+
+function flashScheduleAlert(badgeText, titleText, timeText, color = '#38bdf8', url = '', alsoNative = true, durationMs = 6200, displayStyle = 'full') {
   const alertEl = document.getElementById('pill-sched-alert');
   if (!alertEl) return;
-  alertEl.style.setProperty('--sched-color', color || '#38bdf8');
+  const brand = resolveNotifBrand(badgeText, color);
+  const accent = brand.c1 || color || '#38bdf8';
+  const accent2 = brand.c2 || accent;
+  activeAlertStyle = (displayStyle === 'sender' || displayStyle === 'minimal') ? displayStyle : 'full';
+  alertEl.classList.toggle('compact-pill', activeAlertStyle !== 'full');
+  alertEl.classList.toggle('minimal-pill', activeAlertStyle === 'minimal');
+  alertEl.style.setProperty('--sched-color', accent);
+  alertEl.style.setProperty('--sched-color-2', accent2);
+  shell.style.setProperty('--notif-color', accent);
+  shell.style.setProperty('--notif-color-2', accent2);
   document.getElementById('sched-alert-badge').textContent = badgeText;
   document.getElementById('sched-alert-time').textContent = timeText;
   document.getElementById('sched-alert-title').textContent = titleText;
+
+  const icoEl = document.getElementById('sched-alert-icon');
+  if (icoEl) {
+    icoEl.innerHTML = brand.svg;
+    icoEl.classList.remove('wiggle');
+    void icoEl.offsetWidth;
+    icoEl.classList.add('wiggle');
+  }
+
+  const progEl = document.getElementById('sched-alert-progress');
+  if (progEl) {
+    progEl.style.setProperty('--notif-dur', `${(durationMs / 1000).toFixed(2)}s`);
+    progEl.classList.remove('running');
+    void progEl.offsetWidth;
+    progEl.classList.add('running');
+  }
 
   isSchedAlertActive = true;
   document.getElementById('pill-idle').classList.add('hidden');
@@ -270,6 +412,10 @@ function flashScheduleAlert(badgeText, titleText, timeText, color = '#38bdf8', u
   document.getElementById('pill-hud').classList.add('hidden');
   alertEl.classList.remove('hidden');
   syncNotchClass();
+
+  shell.classList.remove('notif-pop');
+  void shell.offsetWidth;
+  shell.classList.add('notif-pop');
 
   if (alsoNative) {
     window.notchApi.notifySchedule({
@@ -280,19 +426,13 @@ function flashScheduleAlert(badgeText, titleText, timeText, color = '#38bdf8', u
   }
 
   clearTimeout(schedAlertTimer);
-  schedAlertTimer = setTimeout(() => {
-    isSchedAlertActive = false;
-    alertEl.classList.add('hidden');
-    if (isHudActive) {
-      document.getElementById('pill-hud').classList.remove('hidden');
-    } else if (mediaState.active) {
-      document.getElementById('pill-media').classList.remove('hidden');
-    } else {
-      document.getElementById('pill-idle').classList.remove('hidden');
-    }
-    syncNotchClass();
-  }, 6200);
+  schedAlertTimer = setTimeout(dismissScheduleAlert, durationMs);
 }
+
+document.getElementById('pill-sched-alert')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  dismissScheduleAlert();
+});
 
 function checkScheduleTransitions() {
   const nowMs = Date.now();
@@ -420,7 +560,9 @@ function syncWindowShape() {
     }
     return;
   }
-  const rad = isExpanded ? 24 : (isSchedAlertActive ? 20 : Math.round((Number(config.pillHeight) || 34) / 2));
+  const rad = isExpanded
+    ? 24
+    : (isSchedAlertActive && activeAlertStyle === 'full' ? 22 : Math.round((Number(config.pillHeight) || 34) / 2));
   const safeHeight = Math.max(8, r.bottom);
   const key = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(safeHeight)},${rad}`;
   if (key !== lastShapeKey) {
@@ -473,7 +615,9 @@ function syncNotchClass() {
   if (isExpanded) {
     targetState = 'state-expanded';
   } else if (isSchedAlertActive) {
-    targetState = 'state-sched-alert';
+    targetState = activeAlertStyle === 'minimal'
+      ? 'state-notif-minimal'
+      : (activeAlertStyle === 'sender' ? 'state-notif-sender' : 'state-sched-alert');
   } else if (isHudActive) {
     targetState = 'state-hud';
   } else if (mediaState.active) {
@@ -492,7 +636,7 @@ function syncNotchClass() {
   const sig = `${targetState}|${hideFs}|${hideTop}|${pillH}|${isMatte ? 'matte' : 'normal'}`;
   if (sig !== prevStateSignature) {
     prevStateSignature = sig;
-    shell.classList.remove('state-idle', 'state-idle-event', 'state-media', 'state-hud', 'state-sched-alert', 'state-expanded');
+    shell.classList.remove('state-idle', 'state-idle-event', 'state-media', 'state-hud', 'state-sched-alert', 'state-notif-sender', 'state-notif-minimal', 'state-expanded');
     shell.classList.add(targetState);
     animateShapeTransition(420);
   }
@@ -804,9 +948,70 @@ volBtn.addEventListener('wheel', (e) => {
   }, 320);
 }, { passive: false });
 
-function setPillLyricText(text) {
-  if (text === lastPillText) return;
+let lastPillLineDur = 0;
+let lastMeasuredWrapW = 0;
+
+function applyPillLyricMarquee(lineDurSec = lastPillLineDur) {
+  const el = document.getElementById('pill-lyric-track');
+  if (!el) return;
+  const wrap = el.parentElement;
+  if (!wrap) return;
+
+  const wrapW = wrap.clientWidth;
+  if (wrapW < 24) {
+    lastMeasuredWrapW = 0;
+    return;
+  }
+  lastMeasuredWrapW = wrapW;
+
+  el.classList.remove('marquee');
+  wrap.classList.remove('is-overflow');
+  el.style.removeProperty('--marquee-shift');
+  el.style.removeProperty('--marquee-dur');
+
+  const usableW = Math.max(20, wrapW - 12);
+  const textW = Math.ceil(el.scrollWidth);
+  const overflowPx = textW - usableW;
+
+  if (overflowPx > 2) {
+    const shift = -(overflowPx + 30);
+    const naturalDur = Math.max(2.4, Math.min(8.5, overflowPx / 58 + 0.9));
+    const dur = (lineDurSec && lineDurSec > 0)
+      ? Math.max(2.0, Math.min(naturalDur, lineDurSec * 0.92))
+      : naturalDur;
+    el.style.setProperty('--marquee-shift', `${shift}px`);
+    el.style.setProperty('--marquee-dur', `${dur.toFixed(2)}s`);
+    wrap.classList.add('is-overflow');
+    el.classList.add('marquee');
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+  }
+}
+
+(() => {
+  const wrap = document.getElementById('pill-lyric-track')?.parentElement;
+  if (wrap && typeof ResizeObserver !== 'undefined') {
+    const ro = new ResizeObserver(() => {
+      const w = wrap.clientWidth;
+      if (w >= 24 && Math.abs(w - lastMeasuredWrapW) >= 4) {
+        applyPillLyricMarquee(lastPillLineDur);
+      }
+    });
+    ro.observe(wrap);
+  }
+})();
+
+function setPillLyricText(text, lineDurSec = 0) {
+  if (text === lastPillText) {
+    const wrap = document.getElementById('pill-lyric-track')?.parentElement;
+    if (wrap && wrap.clientWidth >= 24 && lastMeasuredWrapW < 24) {
+      applyPillLyricMarquee(lineDurSec || lastPillLineDur);
+    }
+    return;
+  }
   lastPillText = text;
+  lastPillLineDur = lineDurSec || 0;
   const el = document.getElementById('pill-lyric-track');
   if (!el) return;
   const wrap = el.parentElement;
@@ -818,17 +1023,7 @@ function setPillLyricText(text) {
   el.style.animation = '';
   el.textContent = text;
 
-  requestAnimationFrame(() => {
-    const usableW = Math.max(20, (wrap ? wrap.clientWidth : 0) - 12);
-    const textW = el.scrollWidth;
-    if (textW > usableW - 2) {
-      const shift = -(textW - usableW + 22);
-      el.style.setProperty('--marquee-shift', `${shift}px`);
-      el.style.setProperty('--marquee-dur', `${Math.max(4.5, Math.min(11, textW / 40))}s`);
-      if (wrap) wrap.classList.add('is-overflow');
-      el.classList.add('marquee');
-    }
-  });
+  requestAnimationFrame(() => applyPillLyricMarquee(lastPillLineDur));
 }
 
 let cachedLyricNodes = [];
@@ -981,7 +1176,8 @@ function tickLiveLyrics() {
   // Collapsed pill holds steady on track metadata during intro, long instrumental solos & outro
   const cleanMeta = cleanTrackDisplay(mediaState.title, mediaState.artist);
   if (config.lyricsInCollapsedPill !== false && idx >= 0 && lines[idx] && !lines[idx].isBreak) {
-    setPillLyricText(lines[idx].text || cleanMeta);
+    const lineDurSec = Math.max(1.6, endT - lines[idx].time);
+    setPillLyricText(lines[idx].text || cleanMeta, lineDurSec);
   } else if (config.lyricsInCollapsedPill !== false && lines.length === 0 && lyricsState.plain && lyricsState.plain.length > 0 && dur > 0) {
     const introCutoff = Math.min(10, dur * 0.06);
     const outroCutoff = dur - Math.min(12, dur * 0.07);
@@ -1459,6 +1655,12 @@ function renderSettingsUi() {
   if (chkPrayerAlert) chkPrayerAlert.checked = config.prayerAdzanAlert !== false;
   const chkHoverExp = document.getElementById('chk-hover-expand');
   if (chkHoverExp) chkHoverExp.checked = config.expandOnHover !== false;
+  const chkNotif = document.getElementById('chk-notifications');
+  if (chkNotif) chkNotif.checked = config.showNotifications !== false;
+  const notifMode = ['full', 'sender', 'minimal'].includes(config.notifDisplayMode)
+    ? config.notifDisplayMode
+    : (config.notifPrivacyMode ? 'sender' : 'full');
+  document.querySelectorAll('[data-notif-mode]').forEach(b => b.classList.toggle('active', b.dataset.notifMode === notifMode));
 
   document.getElementById('set-city').value = config.city || 'Jakarta';
   document.getElementById('set-ics').value = config.icsUrl || '';
@@ -1749,6 +1951,17 @@ document.getElementById('chk-prayer-alert')?.addEventListener('change', (e) => {
 document.getElementById('chk-hover-expand')?.addEventListener('change', (e) => {
   window.notchApi.saveConfig({ expandOnHover: e.target.checked });
 });
+document.getElementById('chk-notifications')?.addEventListener('change', (e) => {
+  window.notchApi.saveConfig({ showNotifications: e.target.checked });
+});
+document.querySelectorAll('[data-notif-mode]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const mode = ['full', 'sender', 'minimal'].includes(btn.dataset.notifMode) ? btn.dataset.notifMode : 'full';
+    config.notifDisplayMode = mode;
+    renderSettingsUi();
+    window.notchApi.saveConfig({ notifDisplayMode: mode });
+  });
+});
 document.getElementById('btn-save-city').addEventListener('click', () => {
   const c = document.getElementById('set-city').value.trim() || 'Jakarta';
   window.notchApi.saveConfig({ city: c });
@@ -1785,6 +1998,43 @@ document.getElementById('btn-add-feed').addEventListener('click', async () => {
   document.getElementById('feed-url').value = '';
   document.getElementById('feed-path').value = '';
   await window.notchApi.saveConfig({ customFeeds: nextFeeds });
+});
+let updateUiState = { status: 'idle', currentVersion: '', latestVersion: '', progress: 0 };
+
+function renderUpdateButton(st) {
+  if (st) updateUiState = { ...updateUiState, ...st };
+  const btn = document.getElementById('btn-check-update');
+  if (!btn) return;
+  btn.classList.remove('accent', 'subtle');
+  if (updateUiState.status === 'available') {
+    btn.classList.add('accent');
+    btn.textContent = `Install v${updateUiState.latestVersion}`;
+    btn.disabled = false;
+  } else if (updateUiState.status === 'downloading') {
+    btn.classList.add('accent');
+    btn.textContent = `Downloading ${updateUiState.progress || 0}%`;
+    btn.disabled = true;
+  } else if (updateUiState.status === 'installing') {
+    btn.classList.add('accent');
+    btn.textContent = 'Launching Setup...';
+    btn.disabled = true;
+  } else if (updateUiState.status === 'checking') {
+    btn.classList.add('subtle');
+    btn.textContent = 'Checking...';
+    btn.disabled = true;
+  } else {
+    btn.classList.add('subtle');
+    btn.textContent = updateUiState.currentVersion ? `Update (v${updateUiState.currentVersion})` : 'Check Update';
+    btn.disabled = false;
+  }
+}
+
+document.getElementById('btn-check-update')?.addEventListener('click', () => {
+  if (updateUiState.status === 'available') {
+    window.notchApi.installUpdate?.();
+  } else {
+    window.notchApi.checkUpdate?.();
+  }
 });
 document.getElementById('btn-test-hook').addEventListener('click', () => window.notchApi.testWebhook());
 document.getElementById('btn-quit').addEventListener('click', () => window.notchApi.quitApp());
@@ -1831,6 +2081,36 @@ window.notchApi.onExternalUpdate((d) => {
 window.notchApi.onPushToast((d) => {
   if (!isExpanded) {
     flashHud(ICONS.calendar, d.title || 'Info', 100, d.duration || 4000);
+  }
+});
+
+window.notchApi.onNotifUpdate?.((n) => {
+  if (!n || config.showNotifications === false) return;
+  if (config.autoHideFullscreen && mediaState.fullscreen) return;
+  if (isExpanded) return;
+  notifBurstCount = isSchedAlertActive ? (notifBurstCount + 1) : 1;
+  const mode = ['full', 'sender', 'minimal'].includes(config.notifDisplayMode)
+    ? config.notifDisplayMode
+    : (config.notifPrivacyMode ? 'sender' : 'full');
+  const baseApp = String(n.app || 'NOTIFICATION').toUpperCase();
+  const appLbl = notifBurstCount > 1 ? `${baseApp} · +${notifBurstCount}` : baseApp;
+  const sender = String(n.title || '').trim();
+  const body = String(n.body || '').trim();
+  const accent = n.color || '#25D366';
+
+  if (mode === 'minimal') {
+    flashScheduleAlert(appLbl, '', '', accent, '', false, 4200, 'minimal');
+  } else if (mode === 'sender') {
+    flashScheduleAlert(appLbl, '', sender || 'New message', accent, '', false, 4500, 'sender');
+  } else {
+    flashScheduleAlert(appLbl, body || sender || 'New notification', sender || 'Now', accent, '', false, 5000, 'full');
+  }
+});
+
+window.notchApi.onUpdateStatus?.((st) => {
+  renderUpdateButton(st);
+  if (st && st.status === 'downloading' && !isExpanded) {
+    flashHud(ICONS.sync, `Updating v${st.latestVersion || ''}`, st.progress || 0, 2600);
   }
 });
 
@@ -1893,5 +2173,6 @@ window.notchApi.getState().then(s => {
   }
   if (s.media) { mediaState = s.media; renderMediaUi(); }
   if (s.volume) applyVolumeUi(s.volume, true);
+  if (s.update) renderUpdateButton(s.update);
   updateClockAndAlert();
 });

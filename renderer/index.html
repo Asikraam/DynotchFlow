@@ -47,16 +47,20 @@
           </span>
         </div>
 
-        <!-- Schedule Start / Transition / Prayer Alert Banner -->
+        <!-- Schedule Start / Transition / Prayer / App Notification Banner -->
         <div id="pill-sched-alert" class="pill-sched-alert hidden">
-          <div class="sched-alert-bar" id="sched-alert-bar"></div>
+          <div class="sched-alert-icon" id="sched-alert-icon" aria-hidden="true"></div>
           <div class="sched-alert-body">
             <div class="sched-alert-top">
-              <span id="sched-alert-badge" class="sched-alert-badge">STARTING NOW</span>
+              <div class="sched-alert-badge-wrap">
+                <span class="sched-alert-dot"></span>
+                <span id="sched-alert-badge" class="sched-alert-badge">STARTING NOW</span>
+              </div>
               <span id="sched-alert-time" class="sched-alert-time">19:20 – 21:00</span>
             </div>
             <div id="sched-alert-title" class="sched-alert-title">—</div>
           </div>
+          <div class="sched-alert-progress" id="sched-alert-progress"></div>
         </div>
 
         <!-- Live Music + Collapsed Running Lyrics mode -->
@@ -317,6 +321,23 @@
               </label>
             </div>
 
+            <div class="set-bento-card">
+              <div class="set-row">
+                <div class="set-lbl-group">
+                  <span class="set-title">App Notifications</span>
+                  <span class="set-sub">WhatsApp, Telegram, Discord &amp; more</span>
+                </div>
+                <div class="ev-row" style="gap:7px;">
+                  <div class="seg-group" title="Notification display style">
+                    <button class="seg-btn active" data-notif-mode="full" title="App + Sender + Message preview">Full</button>
+                    <button class="seg-btn" data-notif-mode="sender" title="Compact pill: App + Sender only (hide message)">Sender</button>
+                    <button class="seg-btn" data-notif-mode="minimal" title="Tiny pill: App icon &amp; name only (100% private)">Minimal</button>
+                  </div>
+                  <input id="chk-notifications" class="ios-switch" type="checkbox" checked title="Enable / disable mirrored notifications" />
+                </div>
+              </div>
+            </div>
+
             <div class="set-split-grid">
               <div class="set-bento-card">
                 <span class="set-title">City (Weather & Prayer)</span>
@@ -351,6 +372,7 @@
 
             <div class="set-footer">
               <div class="ev-row" style="gap:5px;">
+                <button id="btn-check-update" class="mini-btn subtle" title="Check & install latest GitHub release">Update</button>
                 <button id="btn-test-hook" class="mini-btn subtle">Test Push (:17420)</button>
                 <button id="btn-toggle-json-drawer" class="mini-btn subtle" title="Show / hide custom JSON API widget">+ JSON API</button>
               </div>

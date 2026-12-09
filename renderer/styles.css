@@ -118,10 +118,54 @@ button, input {
 #notch-shell[data-size="40"].state-media { width: 440px; }
 #notch-shell[data-size="40"].state-hud { width: 304px; }
 
+#notch-shell.state-sched-alert,
+#notch-shell.state-notif-sender,
+#notch-shell.state-notif-minimal {
+  background:
+    radial-gradient(ellipse 62% 115% at 14% 58%, color-mix(in srgb, var(--notif-color, #38bdf8) 32%, transparent), transparent 68%),
+    radial-gradient(ellipse 58% 105% at 88% 95%, color-mix(in srgb, var(--notif-color-2, var(--notif-color, #38bdf8)) 24%, transparent), transparent 72%),
+    #08090d;
+  border-color: color-mix(in srgb, var(--notif-color, #38bdf8) 52%, rgba(255, 255, 255, 0.12));
+}
+
+#notch-shell.theme-matte.state-sched-alert,
+#notch-shell.theme-matte.state-notif-sender,
+#notch-shell.theme-matte.state-notif-minimal {
+  background:
+    radial-gradient(ellipse 55% 100% at 14% 58%, color-mix(in srgb, var(--notif-color, #38bdf8) 18%, transparent), transparent 68%),
+    radial-gradient(ellipse 50% 95% at 88% 95%, color-mix(in srgb, var(--notif-color-2, var(--notif-color, #38bdf8)) 12%, transparent), transparent 72%),
+    #09090b;
+  border-color: color-mix(in srgb, var(--notif-color, #38bdf8) 38%, rgba(255, 255, 255, 0.08));
+}
+
 #notch-shell.state-sched-alert {
-  width: 410px;
-  height: 58px;
-  border-radius: 0 0 20px 20px;
+  width: 422px;
+  height: 60px;
+  border-radius: 0 0 22px 22px;
+}
+
+#notch-shell.state-notif-sender {
+  width: 288px;
+  height: var(--pill-h);
+  border-radius: 0 0 calc(var(--pill-h) / 2) calc(var(--pill-h) / 2);
+}
+
+#notch-shell.state-notif-minimal {
+  width: 196px;
+  height: var(--pill-h);
+  border-radius: 0 0 calc(var(--pill-h) / 2) calc(var(--pill-h) / 2);
+}
+
+#notch-shell.notif-pop {
+  transform-origin: top center;
+  animation: notch-jelly-pop 0.56s cubic-bezier(0.22, 1.28, 0.36, 1);
+}
+
+@keyframes notch-jelly-pop {
+  0%   { transform: translateY(-4px) scaleX(0.94) scaleY(0.84); }
+  42%  { transform: translateY(0px)  scaleX(1.028) scaleY(1.06); }
+  72%  { transform: translateY(0px)  scaleX(0.992) scaleY(0.985); }
+  100% { transform: translateY(0px)  scaleX(1) scaleY(1); }
 }
 
 #notch-shell.state-expanded {
@@ -274,23 +318,73 @@ button, input {
   text-overflow: ellipsis;
 }
 
-/* SCHEDULE START / TRANSITION ALERT BANNER IN DYNAMIC ISLAND */
+/* SCHEDULE START / TRANSITION / APP NOTIFICATION BANNER IN DYNAMIC ISLAND */
 .pill-sched-alert {
+  position: relative;
   width: 100%;
   height: 100%;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 2px;
+  gap: 11px;
+  padding: 6px 4px 8px 2px;
+  cursor: pointer;
 }
 
-.sched-alert-bar {
-  width: 4px;
-  height: 36px;
-  border-radius: 99px;
-  background: var(--sched-color, #38bdf8);
-  box-shadow: 0 0 12px var(--sched-color, #38bdf8);
+.sched-alert-icon {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: linear-gradient(
+    145deg,
+    var(--sched-color, #38bdf8) 0%,
+    var(--sched-color-2, var(--sched-color, #2563eb)) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  box-shadow:
+    0 2px 14px color-mix(in srgb, var(--sched-color, #38bdf8) 48%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.sched-alert-icon svg {
+  width: 19px;
+  height: 19px;
+  display: block;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.28));
+}
+
+.sched-alert-icon.wiggle svg {
+  animation: notif-icon-wiggle 0.68s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.sched-alert-icon.wiggle::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 12px;
+  border: 1.5px solid var(--sched-color, #38bdf8);
+  opacity: 0;
+  pointer-events: none;
+  animation: notif-sonar-ring 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes notif-icon-wiggle {
+  0%   { transform: scale(0.72) rotate(0deg); }
+  22%  { transform: scale(1.16) rotate(-14deg); }
+  44%  { transform: scale(1.08) rotate(13deg); }
+  64%  { transform: scale(1.03) rotate(-8deg); }
+  82%  { transform: scale(1.01) rotate(4deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes notif-sonar-ring {
+  0%   { transform: scale(0.92); opacity: 0.78; }
+  100% { transform: scale(1.48); opacity: 0; }
 }
 
 .sched-alert-body {
@@ -308,28 +402,138 @@ button, input {
   gap: 8px;
 }
 
+.sched-alert-badge-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.sched-alert-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sched-color, #38bdf8);
+  box-shadow: 0 0 8px var(--sched-color, #38bdf8);
+  flex-shrink: 0;
+  animation: notif-dot-pulse 1.3s ease-in-out infinite;
+}
+
+@keyframes notif-dot-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%      { transform: scale(0.72); opacity: 0.55; }
+}
+
 .sched-alert-badge {
-  font-size: 9px;
+  font-size: 9.5px;
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.055em;
   text-transform: uppercase;
   color: var(--sched-color, #7dd3fc);
+  white-space: nowrap;
 }
 
 .sched-alert-time {
-  font-size: 9.5px;
+  font-size: 10.5px;
   font-weight: 600;
-  color: rgba(235, 235, 245, 0.72);
+  color: rgba(235, 235, 245, 0.82);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 195px;
 }
 
 .sched-alert-title {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 12.2px;
+  font-weight: 600;
   color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.sched-alert-progress {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--sched-color, #38bdf8), var(--sched-color-2, var(--sched-color, #38bdf8)));
+  opacity: 0.72;
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+.sched-alert-progress.running {
+  animation: notif-progress-drain var(--notif-dur, 4.8s) linear forwards;
+}
+
+@keyframes notif-progress-drain {
+  from { transform: scaleX(1); }
+  to   { transform: scaleX(0); }
+}
+
+/* Compact single-line pill styling for Sender & Minimal notification modes */
+.pill-sched-alert.compact-pill {
+  gap: 8px;
+  padding: 0 2px 2px 0;
+}
+
+.pill-sched-alert.compact-pill .sched-alert-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+}
+
+.pill-sched-alert.compact-pill .sched-alert-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.pill-sched-alert.compact-pill .sched-alert-body {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pill-sched-alert.compact-pill .sched-alert-top {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+}
+
+.pill-sched-alert.compact-pill .sched-alert-badge {
+  font-size: 10.5px;
+  letter-spacing: 0.03em;
+}
+
+.pill-sched-alert.compact-pill .sched-alert-time {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #ffffff;
+  max-width: 145px;
+}
+
+.pill-sched-alert.compact-pill .sched-alert-title {
+  display: none;
+}
+
+.pill-sched-alert.minimal-pill .sched-alert-time {
+  display: none;
+}
+
+.pill-sched-alert.minimal-pill .sched-alert-top {
+  justify-content: center;
+}
+
+.pill-sched-alert.compact-pill .sched-alert-progress {
+  left: 14px;
+  right: 14px;
+  bottom: 1px;
+  height: 1.5px;
 }
 
 .pill-art {
@@ -360,6 +564,7 @@ button, input {
 
 .pill-lyric-text {
   display: inline-block;
+  flex-shrink: 0;
   white-space: nowrap;
   font-size: 12.5px;
   font-weight: 600;
@@ -367,13 +572,14 @@ button, input {
   color: #ffffff;
   letter-spacing: -0.1px;
   text-align: center;
+  will-change: transform;
   animation: lyric-fade-in 0.09s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .pill-lyric-text.marquee {
   padding-left: 10px;
   padding-right: 12px;
-  animation: lyric-marquee var(--marquee-dur, 7s) linear infinite;
+  animation: lyric-marquee var(--marquee-dur, 4.5s) linear infinite;
 }
 
 @keyframes lyric-fade-in {
@@ -382,8 +588,8 @@ button, input {
 }
 
 @keyframes lyric-marquee {
-  0%, 15% { transform: translateX(0); }
-  85%, 100% { transform: translateX(var(--marquee-shift, -40%)); }
+  0%, 8% { transform: translateX(0); }
+  92%, 100% { transform: translateX(var(--marquee-shift, -40%)); }
 }
 
 .eq-bars {

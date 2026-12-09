@@ -36,6 +36,8 @@ contextBridge.exposeInMainWorld('notchApi', {
   openExternalUrl: (url) => ipcRenderer.send('notch:open-external', url),
   notifySchedule: (payload) => ipcRenderer.invoke('notch:notify-schedule', payload),
   testWebhook: () => ipcRenderer.invoke('notch:test-webhook'),
+  checkUpdate: () => ipcRenderer.invoke('notch:check-update'),
+  installUpdate: () => ipcRenderer.invoke('notch:install-update'),
   optimizeRam: () => ipcRenderer.send('notch:optimize-ram'),
   quitApp: () => ipcRenderer.send('notch:quit'),
   getPathForFile: (file) => {
@@ -46,6 +48,8 @@ contextBridge.exposeInMainWorld('notchApi', {
   onVolumeUpdate: (cb) => bindChannel('bridge:volume', cb),
   onExternalUpdate: (cb) => bindChannel('bridge:external', cb),
   onPushToast: (cb) => bindChannel('bridge:toast', cb),
+  onNotifUpdate: (cb) => bindChannel('bridge:notif', cb),
+  onUpdateStatus: (cb) => bindChannel('bridge:update', cb),
   onConfigUpdate: (cb) => bindChannel('bridge:config', cb),
   onShelfUpdate: (cb) => bindChannel('bridge:shelf', cb),
   onTopEdgeHover: (cb) => bindChannel('bridge:top-edge-hover', cb),

@@ -2,9 +2,16 @@ const { app, BrowserWindow, ipcMain, screen, Tray, Menu, globalShortcut, clipboa
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
+const https = require('https');
+const crypto = require('crypto');
+const os = require('os');
 const zlib = require('zlib');
 const { spawn } = require('child_process');
 const services = require('./services');
+const APP_VERSION = (() => {
+  try { return String(require('./package.json').version || '1.0.6'); } catch { return '1.0.6'; }
+})();
+const GITHUB_RELEASES_API = 'https://api.github.com/repos/Asikraam/DynotchFlow/releases/latest';
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -108,6 +115,8 @@ const DEFAULT_CONFIG = {
   showWeatherOnIdle: true,
   showPrayerCountdown: true,
   prayerAdzanAlert: true,
+  showNotifications: true,
+  notifDisplayMode: 'full', // 'full' | 'sender' | 'minimal'
   city: 'Jakarta',
   country: 'Indonesia',
   countryCode: 'ID',
@@ -155,6 +164,9 @@ let lastTrackKey = '';
 let lastLyricsResult = null;
 let lastMediaMsg = null;
 let lastVolumeMsg = null;
+let updateState = { status: 'idle', currentVersion: APP_VERSION, latestVersion: APP_VERSION, downloadUrl: '', expectedSha256: '', releaseUrl: 'https://github.com/Asikraam/DynotchFlow/releases/latest', progress: 0, error: '' };
+let isDownloadingUpdate = false;
+let failedUpdateTag = '';
 let currentThumb = '';
 let hasHdArt = false;
 let gcalWatchTimer = null;
@@ -208,6 +220,9 @@ function loadState() {
   delete savedCfg.togglToken;
   config = { ...DEFAULT_CONFIG, ...savedCfg };
   config.theme = config.theme === 'matte' ? 'matte' : 'normal';
+  if (!['full', 'sender', 'minimal'].includes(config.notifDisplayMode)) {
+    config.notifDisplayMode = savedCfg.notifPrivacyMode ? 'sender' : 'full';
+  }
   if (!Array.isArray(config.customFeeds) || config.customFeeds.length === 0) {
     config.customFeeds = DEFAULT_CONFIG.customFeeds;
   }
@@ -589,6 +604,14 @@ function startMediaVolumeBridge() {
           sendToRenderer('bridge:volume', msg);
         } else if (msg.type === 'media') {
           handleMediaMessage(msg);
+        } else if (msg.type === 'notif') {
+          if (config.showNotifications !== false) {
+            if (win && !win.isDestroyed() && !isHiddenManual && win.getOpacity() !== 1) {
+              win.setOpacity(1);
+            }
+            sendToRenderer('bridge:notif', msg);
+            setTimeout(() => { if (!isExpanded) requestMemoryTrim(); }, 5500);
+          }
         }
       } catch {}
     }
@@ -621,7 +644,7 @@ function startWebhookServer() {
       return;
     }
     if (req.method === 'GET' && req.url === '/health') {
-      res.end(JSON.stringify({ ok: true, app: 'DynotchFlow', version: '1.0.5' }));
+      res.end(JSON.stringify({ ok: true, app: 'DynotchFlow', version: APP_VERSION }));
       return;
     }
     if (req.method === 'POST' && req.url === '/push') {
@@ -747,7 +770,16 @@ function createWindow() {
     sendToRenderer('bridge:shelf', shelf);
     sendToRenderer('bridge:external', externalState);
     if (lastVolumeMsg) sendToRenderer('bridge:volume', { ...lastVolumeMsg, initial: true });
-    if (process.argv.includes('--just-installed-to-programs')) {
+    if (process.argv.includes('--auto-updated')) {
+      setTimeout(() => {
+        sendToRenderer('bridge:toast', {
+          title: `Updated to v${APP_VERSION}`,
+          body: 'DynotchFlow is now running the latest release',
+          accent: '#10b981',
+          duration: 4200
+        });
+      }, 900);
+    } else if (process.argv.includes('--just-installed-to-programs')) {
       setTimeout(() => {
         sendToRenderer('bridge:toast', {
           title: 'DynotchFlow Installed',
@@ -815,11 +847,219 @@ function createWindow() {
   }, 8000);
 }
 
-function createTray() {
-  trayIconImg = nativeImage.createFromBuffer(createTrayPng());
-  tray = new Tray(trayIconImg);
-  tray.setToolTip('DynotchFlow — Dynamic Island (Ctrl+Alt+N)');
-  const menu = Menu.buildFromTemplate([
+function compareVersions(a, b) {
+  const pa = String(a || '0').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+  const pb = String(b || '0').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length, 3); i++) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+function isTrustedReleaseUrl(urlStr) {
+  return /^https:\/\/(github\.com\/Asikraam\/DynotchFlow\/releases\/|objects\.githubusercontent\.com\/|release-assets\.githubusercontent\.com\/)/i.test(String(urlStr || ''));
+}
+
+function emitUpdateState(patch) {
+  updateState = { ...updateState, ...patch, currentVersion: APP_VERSION };
+  sendToRenderer('bridge:update', updateState);
+  refreshTrayMenu();
+}
+
+function fetchJsonHttps(urlStr, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    if (redirects > 4) return reject(new Error('Too many redirects'));
+    const req = https.get(urlStr, {
+      headers: {
+        'User-Agent': `DynotchFlow/${APP_VERSION}`,
+        'Accept': 'application/vnd.github+json'
+      },
+      timeout: 12000
+    }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
+        return fetchJsonHttps(res.headers.location, redirects + 1).then(resolve, reject);
+      }
+      if (res.statusCode !== 200) {
+        res.resume();
+        return reject(new Error(`HTTP ${res.statusCode}`));
+      }
+      let raw = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => {
+        raw += c;
+        if (raw.length > 262144) { req.destroy(); reject(new Error('Payload too large')); }
+      });
+      res.on('end', () => {
+        try { resolve(JSON.parse(raw)); } catch (e) { reject(e); }
+      });
+    });
+    req.on('timeout', () => { req.destroy(); reject(new Error('Request timeout')); });
+    req.on('error', reject);
+  });
+}
+
+function streamDownloadHttps(urlStr, destPath, onProgress, expectedSha256 = '', redirects = 0) {
+  return new Promise((resolve, reject) => {
+    if (redirects > 5) return reject(new Error('Too many redirects'));
+    if (!isTrustedReleaseUrl(urlStr)) return reject(new Error('Untrusted download host'));
+    const req = https.get(urlStr, {
+      headers: { 'User-Agent': `DynotchFlow/${APP_VERSION}` },
+      timeout: 30000
+    }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
+        return streamDownloadHttps(res.headers.location, destPath, onProgress, expectedSha256, redirects + 1).then(resolve, reject);
+      }
+      if (res.statusCode !== 200) {
+        res.resume();
+        return reject(new Error(`Download HTTP ${res.statusCode}`));
+      }
+      const total = Number(res.headers['content-length'] || 0);
+      let received = 0;
+      let lastPct = -1;
+      let firstTwo = null;
+      const hash = crypto.createHash('sha256');
+      const out = fs.createWriteStream(destPath);
+      res.on('data', (chunk) => {
+        if (!firstTwo && chunk.length >= 2) firstTwo = chunk.subarray(0, 2);
+        hash.update(chunk);
+        received += chunk.length;
+        if (total > 0) {
+          const pct = Math.min(99, Math.floor((received * 100) / total));
+          if (pct !== lastPct) {
+            lastPct = pct;
+            onProgress(pct);
+          }
+        }
+      });
+      res.pipe(out);
+      out.on('finish', () => out.close(() => {
+        const digestHex = hash.digest('hex').toLowerCase();
+        const isPe = firstTwo && firstTwo[0] === 0x4d && firstTwo[1] === 0x5a; // 'MZ'
+        if (received < 10 * 1024 * 1024 || !isPe) {
+          try { fs.unlinkSync(destPath); } catch {}
+          return reject(new Error('Invalid installer binary'));
+        }
+        if (expectedSha256 && digestHex !== expectedSha256.toLowerCase()) {
+          try { fs.unlinkSync(destPath); } catch {}
+          return reject(new Error('SHA-256 verification failed'));
+        }
+        resolve(destPath);
+      }));
+      out.on('error', (err) => { try { fs.unlinkSync(destPath); } catch {} reject(err); });
+      res.on('error', (err) => { out.destroy(); try { fs.unlinkSync(destPath); } catch {} reject(err); });
+    });
+    req.on('timeout', () => { req.destroy(); reject(new Error('Download timeout')); });
+    req.on('error', reject);
+  });
+}
+
+async function checkForUpdates(manual = false) {
+  if (isDownloadingUpdate) return updateState;
+  if (manual) {
+    failedUpdateTag = '';
+    emitUpdateState({ status: 'checking', error: '' });
+  }
+  try {
+    const rel = await fetchJsonHttps(GITHUB_RELEASES_API);
+    const latestTag = String(rel.tag_name || '').replace(/^v/i, '').trim();
+    const assets = Array.isArray(rel.assets) ? rel.assets : [];
+    const setupAsset = assets.find(a => /DynotchFlow-Setup-.*-win-x64\.exe$/i.test(String(a.name || '')))
+      || assets.find(a => /Setup.*\.exe$/i.test(String(a.name || '')));
+    const downloadUrl = setupAsset ? String(setupAsset.browser_download_url || '') : '';
+    const rawDigest = setupAsset && setupAsset.digest ? String(setupAsset.digest) : '';
+    const expectedSha256 = rawDigest.toLowerCase().startsWith('sha256:') ? rawDigest.slice(7).trim() : '';
+    const releaseUrl = String(rel.html_url || 'https://github.com/Asikraam/DynotchFlow/releases/latest');
+
+    if (latestTag && compareVersions(latestTag, APP_VERSION) > 0) {
+      emitUpdateState({ status: 'available', latestVersion: latestTag, downloadUrl, expectedSha256, releaseUrl, progress: 0, error: '' });
+      // Mandatory silent self-update for packaged Windows installs whenever a newer release is published
+      if (process.platform === 'win32' && !process.defaultApp && downloadUrl && isTrustedReleaseUrl(downloadUrl) && failedUpdateTag !== latestTag) {
+        downloadAndInstallUpdate(true);
+      } else if (manual) {
+        sendToRenderer('bridge:toast', {
+          title: `Update v${latestTag} Ready`,
+          body: 'Click Install in Settings or Tray',
+          accent: '#10b981',
+          duration: 4500
+        });
+      }
+    } else {
+      emitUpdateState({ status: 'latest', latestVersion: latestTag || APP_VERSION, downloadUrl: '', expectedSha256: '', releaseUrl, progress: 0, error: '' });
+      if (manual) {
+        sendToRenderer('bridge:toast', {
+          title: `DynotchFlow v${APP_VERSION}`,
+          body: 'Already up to date',
+          accent: '#38bdf8',
+          duration: 2800
+        });
+      }
+    }
+  } catch (err) {
+    emitUpdateState({ status: 'error', error: String(err?.message || 'Check failed') });
+    if (manual) {
+      sendToRenderer('bridge:toast', {
+        title: 'Update Check Failed',
+        body: 'Check internet connection and retry',
+        accent: '#f59e0b',
+        duration: 3000
+      });
+    }
+  } finally {
+    setTimeout(() => { if (!isExpanded) requestMemoryTrim(); }, 1500);
+  }
+  return updateState;
+}
+
+async function downloadAndInstallUpdate(silentAuto = false) {
+  if (isDownloadingUpdate) return { ok: false, busy: true };
+  if (updateState.status !== 'available' || !updateState.downloadUrl) {
+    const res = await checkForUpdates(true);
+    if (res.status !== 'available') return { ok: false, status: res.status };
+  }
+  if (!isTrustedReleaseUrl(updateState.downloadUrl)) {
+    if (!silentAuto) shell.openExternal(updateState.releaseUrl || 'https://github.com/Asikraam/DynotchFlow/releases/latest');
+    return { ok: false, openedBrowser: !silentAuto };
+  }
+  isDownloadingUpdate = true;
+  const safeVer = String(updateState.latestVersion || 'latest').replace(/[^0-9A-Za-z._-]/g, '');
+  const destPath = path.join(os.tmpdir(), `DynotchFlow-Setup-v${safeVer}.exe`);
+  emitUpdateState({ status: 'downloading', progress: 0, error: '' });
+  try {
+    await streamDownloadHttps(updateState.downloadUrl, destPath, (pct) => {
+      emitUpdateState({ status: 'downloading', progress: pct });
+    }, updateState.expectedSha256 || '');
+    emitUpdateState({ status: 'installing', progress: 100 });
+    spawn(destPath, ['--silent'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    setTimeout(() => app.quit(), 450);
+    return { ok: true, launching: true };
+  } catch (err) {
+    isDownloadingUpdate = false;
+    failedUpdateTag = String(updateState.latestVersion || '');
+    emitUpdateState({ status: 'available', progress: 0, error: String(err?.message || 'Download failed') });
+    if (!silentAuto) {
+      sendToRenderer('bridge:toast', {
+        title: 'Update Download Failed',
+        body: 'Opening GitHub Releases page...',
+        accent: '#f59e0b',
+        duration: 3200
+      });
+      shell.openExternal(updateState.releaseUrl || 'https://github.com/Asikraam/DynotchFlow/releases/latest');
+    }
+    return { ok: false, error: updateState.error };
+  }
+}
+
+function buildTrayMenu() {
+  const updateItem = updateState.status === 'available'
+    ? { label: `Update Available (v${updateState.latestVersion}) — Install Now`, click: () => downloadAndInstallUpdate() }
+    : updateState.status === 'downloading'
+      ? { label: `Downloading Update (${updateState.progress}%)...`, enabled: false }
+      : { label: `Check for Updates (v${APP_VERSION})`, click: () => checkForUpdates(true) };
+
+  return Menu.buildFromTemplate([
     {
       label: 'Show / Hide (Ctrl+Alt+N)',
       click: () => toggleVisibility()
@@ -832,6 +1072,7 @@ function createTray() {
       label: 'Refresh Weather, Prayer & Calendar',
       click: () => refreshExternalData(true)
     },
+    updateItem,
     { type: 'separator' },
     {
       label: 'Center Position (Reset Offset)',
@@ -868,7 +1109,19 @@ function createTray() {
       click: () => app.quit()
     }
   ]);
-  tray.setContextMenu(menu);
+}
+
+function refreshTrayMenu() {
+  if (tray) {
+    try { tray.setContextMenu(buildTrayMenu()); } catch {}
+  }
+}
+
+function createTray() {
+  trayIconImg = nativeImage.createFromBuffer(createTrayPng());
+  tray = new Tray(trayIconImg);
+  tray.setToolTip(`DynotchFlow v${APP_VERSION} — Dynamic Island (Ctrl+Alt+N)`);
+  tray.setContextMenu(buildTrayMenu());
   tray.on('click', () => handleTrayClick());
 }
 
@@ -954,7 +1207,15 @@ function setupIpc() {
   });
 
   ipcMain.handle('notch:get-state', async () => {
-    return { config, shelf, external: externalState, lyrics: lastLyricsResult, media: lastMediaMsg, volume: lastVolumeMsg };
+    return { config, shelf, external: externalState, lyrics: lastLyricsResult, media: lastMediaMsg, volume: lastVolumeMsg, update: updateState };
+  });
+
+  ipcMain.handle('notch:check-update', async () => {
+    return await checkForUpdates(true);
+  });
+
+  ipcMain.handle('notch:install-update', async () => {
+    return await downloadAndInstallUpdate();
   });
 
   ipcMain.handle('notch:save-config', async (_e, partial) => {
@@ -971,6 +1232,9 @@ function setupIpc() {
     }
     config = { ...config, ...partial };
     config.theme = config.theme === 'matte' ? 'matte' : 'normal';
+    if (!['full', 'sender', 'minimal'].includes(config.notifDisplayMode)) {
+      config.notifDisplayMode = 'full';
+    }
     if (cityChanged) {
       try {
         const geo = await services.geocodeCity(config.city);
@@ -1212,6 +1476,10 @@ app.whenReady().then(() => {
   setTimeout(() => { if (!isExpanded) requestMemoryTrim(); }, 9000);
   setTimeout(() => { if (!isExpanded) requestMemoryTrim(); }, 18000);
   setInterval(() => { if (!isExpanded) requestMemoryTrim(); }, 30 * 1000);
+
+  // Check for GitHub Releases updates 12s after launch & every 6 hours (zero-bloat HTTPS check)
+  setTimeout(() => checkForUpdates(false), 12000);
+  setInterval(() => checkForUpdates(false), 6 * 60 * 60 * 1000);
 
   // Refresh weather, prayer, calendar, custom feeds every 5 minutes
   setInterval(refreshExternalData, 5 * 60 * 1000);

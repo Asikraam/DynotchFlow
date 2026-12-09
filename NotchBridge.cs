@@ -15,8 +15,8 @@ using Windows.Storage.Streams;
 [assembly: AssemblyDescription("DynotchFlow Native WinRT Bridge")]
 [assembly: AssemblyProduct("DynotchFlow")]
 [assembly: AssemblyCompany("DynotchFlow")]
-[assembly: AssemblyVersion("1.0.3.0")]
-[assembly: AssemblyFileVersion("1.0.3.0")]
+[assembly: AssemblyVersion("1.0.6.0")]
+[assembly: AssemblyFileVersion("1.0.6.0")]
 
 [Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 public interface NFIAudioEndpointVolume {
@@ -105,6 +105,223 @@ public static class Program {
 
     [DllImport("kernel32.dll")]
     public static extern bool SetProcessWorkingSetSize(IntPtr hProcess, IntPtr dwMinimumWorkingSetSize, IntPtr dwMaximumWorkingSetSize);
+
+    // Built-in Windows 10/11 SQLite3 (System32\winsqlite3.dll) for zero-dependency read-only toast mirroring
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int sqlite3_open_v2([MarshalAs(UnmanagedType.LPUTF8Str)] string filename, out IntPtr db, int flags, IntPtr zVfs);
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int sqlite3_close(IntPtr db);
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int sqlite3_prepare_v2(IntPtr db, [MarshalAs(UnmanagedType.LPUTF8Str)] string sql, int nByte, out IntPtr stmt, IntPtr tail);
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int sqlite3_step(IntPtr stmt);
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int sqlite3_finalize(IntPtr stmt);
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern long sqlite3_column_int64(IntPtr stmt, int iCol);
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr sqlite3_column_text(IntPtr stmt, int iCol);
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr sqlite3_column_blob(IntPtr stmt, int iCol);
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int sqlite3_column_bytes(IntPtr stmt, int iCol);
+
+    private static string wpnDbPath = "";
+    private static string wpnWalPath = "";
+    private static string wpnShmPath = "";
+    private static long lastWpnStamp = 0;
+    private static long lastNotifId = -1;
+    private static bool wpnAvailable = true;
+
+    private static string ReadUtf8Ptr(IntPtr ptr, int len) {
+        if (ptr == IntPtr.Zero || len <= 0) return "";
+        int capped = Math.Min(len, 8192);
+        byte[] buf = new byte[capped];
+        Marshal.Copy(ptr, buf, 0, capped);
+        return Encoding.UTF8.GetString(buf);
+    }
+
+    private static string DecodeXmlEntities(string s) {
+        if (string.IsNullOrEmpty(s) || s.IndexOf('&') < 0) return s ?? "";
+        var sb = new StringBuilder(s.Length);
+        int i = 0;
+        while (i < s.Length) {
+            if (s[i] == '&') {
+                int semi = s.IndexOf(';', i + 1);
+                if (semi > i && semi - i <= 10) {
+                    string ent = s.Substring(i + 1, semi - i - 1);
+                    if (ent == "amp") { sb.Append('&'); i = semi + 1; continue; }
+                    if (ent == "lt") { sb.Append('<'); i = semi + 1; continue; }
+                    if (ent == "gt") { sb.Append('>'); i = semi + 1; continue; }
+                    if (ent == "quot") { sb.Append('"'); i = semi + 1; continue; }
+                    if (ent == "apos") { sb.Append('\''); i = semi + 1; continue; }
+                    if (ent.Length > 1 && ent[0] == '#') {
+                        int code;
+                        bool ok = (ent[1] == 'x' || ent[1] == 'X')
+                            ? int.TryParse(ent.Substring(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out code)
+                            : int.TryParse(ent.Substring(1), NumberStyles.Integer, CultureInfo.InvariantCulture, out code);
+                        if (ok && code > 0 && code <= 0xFFFF) {
+                            sb.Append((char)code);
+                            i = semi + 1;
+                            continue;
+                        }
+                    }
+                }
+            }
+            sb.Append(s[i++]);
+        }
+        return sb.ToString();
+    }
+
+    private static void ExtractToastTexts(string xml, out string t1, out string t2, out string t3) {
+        t1 = ""; t2 = ""; t3 = "";
+        if (string.IsNullOrEmpty(xml)) return;
+        int pos = 0, found = 0;
+        while (found < 3 && pos < xml.Length) {
+            int open = xml.IndexOf("<text", pos, StringComparison.OrdinalIgnoreCase);
+            if (open < 0) break;
+            int gt = xml.IndexOf('>', open + 5);
+            if (gt < 0) break;
+            if (xml[gt - 1] == '/') { pos = gt + 1; continue; }
+            string openTag = xml.Substring(open, gt - open + 1);
+            int close = xml.IndexOf("</text>", gt + 1, StringComparison.OrdinalIgnoreCase);
+            if (close < 0) break;
+            pos = close + 7;
+            if (openTag.IndexOf("attribution", StringComparison.OrdinalIgnoreCase) >= 0) continue;
+            string val = DecodeXmlEntities(xml.Substring(gt + 1, close - gt - 1)).Replace('\r', ' ').Replace('\n', ' ').Trim();
+            if (string.IsNullOrEmpty(val)) continue;
+            found++;
+            if (found == 1) t1 = val;
+            else if (found == 2) t2 = val;
+            else t3 = val;
+        }
+    }
+
+    private static void ClassifyNotifApp(string rawAppId, string xml, out string appName, out string accentColor) {
+        string hay = ((rawAppId ?? "") + " " + (xml ?? "")).ToLowerInvariant();
+        if (hay.Contains("whatsapp")) { appName = "WhatsApp"; accentColor = "#25D366"; return; }
+        if (hay.Contains("gemini.google") || hay.Contains("gemini")) { appName = "Gemini"; accentColor = "#8B5CF6"; return; }
+        if (hay.Contains("antigravity")) { appName = "Antigravity"; accentColor = "#38BDF8"; return; }
+        if (hay.Contains("chatgpt") || hay.Contains("openai")) { appName = "ChatGPT"; accentColor = "#10A37F"; return; }
+        if (hay.Contains("telegram")) { appName = "Telegram"; accentColor = "#2AABEE"; return; }
+        if (hay.Contains("discord")) { appName = "Discord"; accentColor = "#5865F2"; return; }
+        if (hay.Contains("slack")) { appName = "Slack"; accentColor = "#E01E5A"; return; }
+        if (hay.Contains("teams")) { appName = "Teams"; accentColor = "#6264A7"; return; }
+        if (hay.Contains("mail.google") || hay.Contains("gmail")) { appName = "Gmail"; accentColor = "#EA4335"; return; }
+        if (hay.Contains("outlook") || hay.Contains("windowscommunicationsapps")) { appName = "Mail"; accentColor = "#0078D4"; return; }
+        if (hay.Contains("instagram")) { appName = "Instagram"; accentColor = "#E1306C"; return; }
+        if (hay.Contains("youtube")) { appName = "YouTube"; accentColor = "#FF0033"; return; }
+        if (hay.Contains("line.")) { appName = "LINE"; accentColor = "#06C755"; return; }
+        if (hay.Contains("spotify")) { appName = "Spotify"; accentColor = "#1DB954"; return; }
+        if (hay.Contains("msedge")) { appName = "Edge"; accentColor = "#0078D4"; return; }
+        if (hay.Contains("chrome")) { appName = "Chrome"; accentColor = "#4285F4"; return; }
+        if (hay.Contains("brave")) { appName = "Brave"; accentColor = "#FB542B"; return; }
+        if (hay.Contains("firefox")) { appName = "Firefox"; accentColor = "#FF7139"; return; }
+        string clean = (rawAppId ?? "Notification").Split('!')[0];
+        int dot = clean.LastIndexOf('.');
+        if (dot >= 0 && dot + 1 < clean.Length) clean = clean.Substring(dot + 1);
+        int us = clean.IndexOf('_');
+        if (us > 0) clean = clean.Substring(0, us);
+        appName = string.IsNullOrEmpty(clean) ? "Notification" : clean;
+        accentColor = "#38BDF8";
+    }
+
+    private static bool IsNoisySystemNotif(string rawAppId) {
+        if (string.IsNullOrEmpty(rawAppId)) return true;
+        string lo = rawAppId.ToLowerInvariant();
+        return lo.Contains("dynotchflow")
+            || lo.Contains("notchflow")
+            || lo.Contains("screensketch")
+            || lo.Contains("realtekaudio")
+            || lo.Contains("windows.systemtoast.securityandmaintenance");
+    }
+
+    private static long GetWpnFileStamp() {
+        try {
+            long t1 = File.Exists(wpnDbPath) ? File.GetLastWriteTimeUtc(wpnDbPath).Ticks : 0;
+            long t2 = File.Exists(wpnWalPath) ? File.GetLastWriteTimeUtc(wpnWalPath).Ticks : 0;
+            long shmSig = 0;
+            if (File.Exists(wpnShmPath)) {
+                using (var fs = new FileStream(wpnShmPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) {
+                    byte[] hdr = new byte[48];
+                    if (fs.Read(hdr, 0, 48) >= 24) {
+                        uint changeCtr = BitConverter.ToUInt32(hdr, 12);
+                        uint mxFrame = BitConverter.ToUInt32(hdr, 16);
+                        shmSig = ((long)changeCtr << 32) | mxFrame;
+                    }
+                }
+            }
+            return t1 ^ (t2 * 397) ^ (shmSig * 7919);
+        } catch { return 0; }
+    }
+
+    private static void InitNotifWatcher() {
+        try {
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "Windows", "Notifications");
+            wpnDbPath = Path.Combine(dir, "wpndatabase.db");
+            wpnWalPath = wpnDbPath + "-wal";
+            wpnShmPath = wpnDbPath + "-shm";
+            if (!File.Exists(wpnDbPath)) { wpnAvailable = false; return; }
+            lastWpnStamp = GetWpnFileStamp();
+            IntPtr db = IntPtr.Zero;
+            string uri = "file:///" + wpnDbPath.Replace("\\", "/") + "?mode=ro&immutable=0";
+            if (sqlite3_open_v2(uri, out db, 1 | 0x40, IntPtr.Zero) != 0) {
+                if (db != IntPtr.Zero) sqlite3_close(db);
+                wpnAvailable = false;
+                return;
+            }
+            IntPtr stmt = IntPtr.Zero;
+            if (sqlite3_prepare_v2(db, "SELECT COALESCE(MAX(Id), 0) FROM Notification WHERE Type = 'toast'", -1, out stmt, IntPtr.Zero) == 0) {
+                if (sqlite3_step(stmt) == 100) lastNotifId = sqlite3_column_int64(stmt, 0);
+                sqlite3_finalize(stmt);
+            }
+            sqlite3_close(db);
+        } catch {
+            wpnAvailable = false;
+        }
+    }
+
+    private static void PollNewNotifications() {
+        if (!wpnAvailable || lastNotifId < 0) return;
+        long stamp = GetWpnFileStamp();
+        if (stamp == 0 || stamp == lastWpnStamp) return;
+        lastWpnStamp = stamp;
+
+        IntPtr db = IntPtr.Zero;
+        IntPtr stmt = IntPtr.Zero;
+        try {
+            string uri = "file:///" + wpnDbPath.Replace("\\", "/") + "?mode=ro&immutable=0";
+            if (sqlite3_open_v2(uri, out db, 1 | 0x40, IntPtr.Zero) != 0) return;
+            string sql = "SELECT n.Id, h.PrimaryId, n.Payload FROM Notification n LEFT JOIN NotificationHandler h ON n.HandlerId = h.RecordId WHERE n.Type = 'toast' AND n.Id > " + lastNotifId.ToString(CultureInfo.InvariantCulture) + " ORDER BY n.Id ASC LIMIT 4";
+            if (sqlite3_prepare_v2(db, sql, -1, out stmt, IntPtr.Zero) != 0) return;
+            while (sqlite3_step(stmt) == 100) {
+                long id = sqlite3_column_int64(stmt, 0);
+                if (id > lastNotifId) lastNotifId = id;
+                string rawApp = ReadUtf8Ptr(sqlite3_column_text(stmt, 1), sqlite3_column_bytes(stmt, 1));
+                if (IsNoisySystemNotif(rawApp)) continue;
+                string xml = ReadUtf8Ptr(sqlite3_column_blob(stmt, 2), sqlite3_column_bytes(stmt, 2));
+                string t1, t2, t3;
+                ExtractToastTexts(xml, out t1, out t2, out t3);
+                if (string.IsNullOrEmpty(t1) && string.IsNullOrEmpty(t2)) continue;
+                string appName, color;
+                ClassifyNotifApp(rawApp, xml, out appName, out color);
+                string title = t1;
+                string body = !string.IsNullOrEmpty(t2) ? (string.IsNullOrEmpty(t3) ? t2 : (t2 + " — " + t3)) : "";
+                if (title.Length > 72) title = title.Substring(0, 72);
+                if (body.Length > 140) body = body.Substring(0, 140);
+                long ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                Console.Out.WriteLine(string.Format(
+                    CultureInfo.InvariantCulture,
+                    "{{\"type\":\"notif\",\"id\":{0},\"app\":\"{1}\",\"title\":\"{2}\",\"body\":\"{3}\",\"color\":\"{4}\",\"ts\":{5}}}",
+                    id, JsonEsc(appName), JsonEsc(title), JsonEsc(body), JsonEsc(color), ts
+                ));
+            }
+        } catch {
+        } finally {
+            if (stmt != IntPtr.Zero) try { sqlite3_finalize(stmt); } catch {}
+            if (db != IntPtr.Zero) try { sqlite3_close(db); } catch {}
+        }
+    }
 
     private static NFIMMDeviceEnumerator cachedEnum = null;
     private static NFIAudioEndpointVolume cachedEp = null;
@@ -475,6 +692,7 @@ public static class Program {
         ulong lastThumbSig = 0;
         int thumbRetryTicks = 0;
 
+        InitNotifWatcher();
         TrimMemoryFootprint();
 
         while (true) {
@@ -482,6 +700,9 @@ public static class Program {
             trimTick++;
             if (!isNotchExpanded && (trimTick == 3 || trimTick == 10 || trimTick % 40 == 0)) {
                 TrimMemoryFootprint();
+            }
+            if (lastSentStatus == "Playing" ? (trimTick % 3 == 0) : true) {
+                PollNewNotifications();
             }
 
             string cmdLine;

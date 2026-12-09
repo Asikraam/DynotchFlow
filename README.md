@@ -38,30 +38,30 @@ Pick the package that fits you from [**GitHub Releases**](https://github.com/Asi
 
 | Platform | File | Who It Is For |
 | :--- | :--- | :--- |
-| **Windows 10 / 11 (x64)** | [`DynotchFlow-Setup-v1.0.5-win-x64.exe`](https://github.com/Asikraam/DynotchFlow/releases/latest) | **Recommended** — 1-click installer (creates Desktop & Start Menu shortcuts) |
-| **Windows 10 / 11 (x64)** | [`DynotchFlow-v1.0.5-win-x64-Portable.zip`](https://github.com/Asikraam/DynotchFlow/releases/latest) | **Portable** — Extract anywhere and run `DynotchFlow.exe` with no install |
+| **Windows 10 / 11 (x64)** | [`DynotchFlow-Setup-v1.0.6-win-x64.exe`](https://github.com/Asikraam/DynotchFlow/releases/latest) | **Recommended** — 1-click installer (creates Desktop & Start Menu shortcuts) |
+| **Windows 10 / 11 (x64)** | [`DynotchFlow-v1.0.6-win-x64-Portable.zip`](https://github.com/Asikraam/DynotchFlow/releases/latest) | **Portable** — Extract anywhere and run `DynotchFlow.exe` with no install |
 | **macOS / Linux** | *Source UI only* | Renderer runs from source; Cocoa/MPRIS2 bridges are on the roadmap |
 
 ### How to Install (No Coding Required)
 **Fastest (1-Command PowerShell — No Git & No Node.js needed):**
 ```powershell
-$r = Invoke-RestMethod "https://api.github.com/repos/Asikraam/DynotchFlow/releases/latest"; $u = ($r.assets | Where-Object { $_.name -like "*Setup*.exe" } | Select-Object -First 1).browser_download_url; $f = "$env:TEMP\DynotchFlow-Setup.exe"; Invoke-WebRequest $u -OutFile $f; Start-Process $f
+$ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $r=Invoke-RestMethod "https://api.github.com/repos/Asikraam/DynotchFlow/releases/latest"; $u=($r.assets|Where-Object{$_.name -like "*Setup*.exe"}|Select-Object -First 1).browser_download_url; $f="$env:TEMP\DynotchFlow-Setup.exe"; Invoke-WebRequest $u -OutFile $f; Start-Process $f
 ```
 
 Or install manually:
-1. Download **`DynotchFlow-Setup-v1.0.5-win-x64.exe`** *(or the Portable `.zip`)* from [**Releases**](https://github.com/Asikraam/DynotchFlow/releases/latest).
-2. Double-click the `.exe` to install and launch immediately. *(Updating from `v1.0.0`–`v1.0.4`? Just run the new `.exe` directly — your settings, city & calendars stay untouched!)*
+1. Download **`DynotchFlow-Setup-v1.0.6-win-x64.exe`** *(or the Portable `.zip`)* from [**Releases**](https://github.com/Asikraam/DynotchFlow/releases/latest).
+2. Double-click the `.exe` to install and launch immediately. *(Updating from `v1.0.0`–`v1.0.5`? Just run the new `.exe` directly — your settings, city & calendars stay untouched! Starting `v1.0.6`, future releases auto-update silently with SHA-256 verification.)*
 3. *(Optional)* Verify the download checksum below.
 
 > **Seeing "Windows protected your PC"?** Open-source indie apps without a paid commercial certificate trigger Windows SmartScreen initially. Click **More info** → **Run anyway**, verify the SHA-256 checksum below, or inspect every build publicly in [**GitHub Actions**](https://github.com/Asikraam/DynotchFlow/actions).
 
 <details>
-<summary>SHA-256 Checksums (<code>v1.0.5</code> Windows x64 · Released <code>2026-12-07</code>)</summary>
+<summary>SHA-256 Checksums (<code>v1.0.6</code> Windows x64 · Released <code>2026-12-09</code>)</summary>
 
 | Artifact | SHA-256 |
 | :--- | :--- |
-| `DynotchFlow-Setup-v1.0.5-win-x64.exe` | `F93D3804CA800689BD7788E812F628ADC92CDD87F81DEFB29A2CFD7EF0F2684D` |
-| `DynotchFlow-v1.0.5-win-x64-Portable.zip` | `5C53D8FF9442F7AA2A4886E2B0CFDC761580F7AD936FABC75ACC656CD817AE54` |
+| `DynotchFlow-Setup-v1.0.6-win-x64.exe` | `08C364FAA0F149AFE841CBC746F0EFE2AB57B4319404BA1FD47E621C52C2B439` |
+| `DynotchFlow-v1.0.6-win-x64-Portable.zip` | `933F9C2338FA1137DAEB2F5EFB472A4283A1397521558A9FB2CC1D87FF99176A` |
 
 </details>
 
@@ -147,7 +147,7 @@ On first launch outside Indonesia, DynotchFlow automatically resolves your local
 | `Ctrl + Alt + N` | Quickly toggle island visibility on/off |
 | `Mouse Scroll` over pill | Step Windows master volume cleanly by `±2` |
 | `POST http://127.0.0.1:17420/push` | Push custom JSON toast alerts (`{"title":"Build Done","body":"Passed all checks","accent":"#38bdf8","duration":4500}`) |
-| `GET http://127.0.0.1:17420/health` | Local health check (`{"ok":true,"app":"DynotchFlow","version":"1.0.5"}`) |
+| `GET http://127.0.0.1:17420/health` | Local health check (`{"ok":true,"app":"DynotchFlow","version":"1.0.6"}`) |
 
 > All cross-origin browser requests (`Origin`, `OPTIONS`, `Sec-Fetch-Site: cross-site`) are automatically blocked with `HTTP 403` so external websites cannot spoof local notifications.
 
@@ -177,7 +177,7 @@ If PowerShell shows red error text (`git : The term 'git' is not recognized...` 
 
 - **Option 2 — Direct App Installer `.exe` via PowerShell (No Git & No Node.js Needed):**
   ```powershell
-  $r = Invoke-RestMethod "https://api.github.com/repos/Asikraam/DynotchFlow/releases/latest"; $u = ($r.assets | Where-Object { $_.name -like "*Setup*.exe" } | Select-Object -First 1).browser_download_url; $f = "$env:TEMP\DynotchFlow-Setup.exe"; Invoke-WebRequest $u -OutFile $f; Start-Process $f
+  $ProgressPreference='SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $r=Invoke-RestMethod "https://api.github.com/repos/Asikraam/DynotchFlow/releases/latest"; $u=($r.assets|Where-Object{$_.name -like "*Setup*.exe"}|Select-Object -First 1).browser_download_url; $f="$env:TEMP\DynotchFlow-Setup.exe"; Invoke-WebRequest $u -OutFile $f; Start-Process $f
   ```
 
 - **Option 3 — Run from Source via ZIP (No Git, requires Node.js 18+):**

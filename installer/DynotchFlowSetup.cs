@@ -13,8 +13,8 @@ using Microsoft.Win32;
 [assembly: AssemblyDescription("DynotchFlow — 1-Click Installer & Launcher")]
 [assembly: AssemblyProduct("DynotchFlow")]
 [assembly: AssemblyCompany("DynotchFlow Open Source")]
-[assembly: AssemblyVersion("1.0.5.0")]
-[assembly: AssemblyFileVersion("1.0.5.0")]
+[assembly: AssemblyVersion("1.0.6.0")]
+[assembly: AssemblyFileVersion("1.0.6.0")]
 
 public static class DynotchFlowSetup {
     private const long PAYLOAD_MAGIC = 0x574F4C464843544EL; // "NTHCHFLW"
@@ -188,7 +188,7 @@ public static class DynotchFlowSetup {
                         outZip.Write(buf, 0, r);
                         rem -= r;
                         int pct = 15 + (int)(((total - rem) * 20) / total);
-                        form.SetProgress("Preparing DynotchFlow package...", pct);
+                if (form != null) form.SetProgress("Preparing DynotchFlow package...", pct);
                     }
                 }
 
@@ -199,7 +199,7 @@ public static class DynotchFlowSetup {
                     int idx = 0;
                     foreach (ZipArchiveEntry entry in archive.Entries) {
                         idx++;
-                        if (idx % 6 == 0 || idx == count) {
+                        if (form != null && (idx % 6 == 0 || idx == count)) {
                             int pct = 35 + (idx * 55) / count;
                             form.SetProgress("Installing to AppData\\Local\\Programs\\DynotchFlow...", pct);
                         }
@@ -219,10 +219,52 @@ public static class DynotchFlowSetup {
         }
     }
 
+    private static void RunInstallCore(string selfPath, string progDir, string exePath, string legacyExe, string icoPath, bool silent, SetupForm form) {
+        if (form != null) form.SetProgress("Stopping previous version...", 8);
+        KillProcesses("NotchFlow", "DynotchFlow", "NotchFlow_Launcher", "DynotchFlow_Launcher", "NotchBridge");
+
+        ExtractPayload(selfPath, progDir, form);
+
+        if (form != null) form.SetProgress("Cleaning legacy files & creating shortcuts...", 92);
+        CleanOldArtifacts(progDir);
+
+        string runExe = File.Exists(exePath) ? exePath : legacyExe;
+        string desk = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        string startPrograms = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+
+        CreateShortcut(Path.Combine(desk, "DynotchFlow.lnk"), runExe, progDir, icoPath, "DynotchFlow — Windows 11 Dynamic Island");
+        if (!string.IsNullOrEmpty(startPrograms)) {
+            Directory.CreateDirectory(startPrograms);
+            CreateShortcut(Path.Combine(startPrograms, "DynotchFlow.lnk"), runExe, progDir, icoPath, "DynotchFlow — Windows 11 Dynamic Island");
+        }
+
+        if (!File.Exists(runExe)) {
+            throw new FileNotFoundException("DynotchFlow.exe was not found after extraction.", runExe);
+        }
+
+        if (form != null) form.SetProgress("Launching DynotchFlow...", 100);
+        var psi = new ProcessStartInfo {
+            FileName = runExe,
+            Arguments = silent ? "--auto-updated" : "--just-installed-to-programs",
+            WorkingDirectory = progDir,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        Process.Start(psi);
+        Thread.Sleep(silent ? 250 : 550);
+    }
+
     [STAThread]
     public static void Main(string[] args) {
-        Application.EnableVisualStyles();
-        Application.SetCompatibleTextRenderingDefault(false);
+        bool silent = false;
+        if (args != null) {
+            foreach (string a in args) {
+                if (string.Equals(a, "--silent", StringComparison.OrdinalIgnoreCase) || string.Equals(a, "/S", StringComparison.OrdinalIgnoreCase)) {
+                    silent = true;
+                    break;
+                }
+            }
+        }
 
         string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         string progDir  = Path.Combine(localApp, "Programs", "DynotchFlow");
@@ -231,43 +273,22 @@ public static class DynotchFlowSetup {
         string icoPath  = Path.Combine(progDir, "resources", "app", "NotchFlow.ico");
         string selfPath = Process.GetCurrentProcess().MainModule.FileName;
 
+        if (silent) {
+            try {
+                RunInstallCore(selfPath, progDir, exePath, legacyExe, icoPath, true, null);
+            } catch {}
+            return;
+        }
+
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+
         using (var form = new SetupForm()) {
             Exception fatalErr = null;
             form.Shown += (s, e) => {
                 Task.Run(() => {
                     try {
-                        form.SetProgress("Stopping previous version...", 8);
-                        KillProcesses("NotchFlow", "DynotchFlow", "NotchFlow_Launcher", "DynotchFlow_Launcher", "NotchBridge");
-
-                        ExtractPayload(selfPath, progDir, form);
-
-                        form.SetProgress("Cleaning legacy files & creating shortcuts...", 92);
-                        CleanOldArtifacts(progDir);
-
-                        string runExe = File.Exists(exePath) ? exePath : legacyExe;
-                        string desk = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-                        string startPrograms = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
-
-                        CreateShortcut(Path.Combine(desk, "DynotchFlow.lnk"), runExe, progDir, icoPath, "DynotchFlow — Windows 11 Dynamic Island");
-                        if (!string.IsNullOrEmpty(startPrograms)) {
-                            Directory.CreateDirectory(startPrograms);
-                            CreateShortcut(Path.Combine(startPrograms, "DynotchFlow.lnk"), runExe, progDir, icoPath, "DynotchFlow — Windows 11 Dynamic Island");
-                        }
-
-                        if (!File.Exists(runExe)) {
-                            throw new FileNotFoundException("DynotchFlow.exe was not found after extraction.", runExe);
-                        }
-
-                        form.SetProgress("Launching DynotchFlow...", 100);
-                        var psi = new ProcessStartInfo {
-                            FileName = runExe,
-                            Arguments = "--just-installed-to-programs",
-                            WorkingDirectory = progDir,
-                            UseShellExecute = false,
-                            CreateNoWindow = true
-                        };
-                        Process.Start(psi);
-                        Thread.Sleep(550);
+                        RunInstallCore(selfPath, progDir, exePath, legacyExe, icoPath, false, form);
                     } catch (Exception ex) {
                         fatalErr = ex;
                     } finally {
