@@ -677,13 +677,8 @@ function collapseNotch() {
 if (topEdgeSensor) {
   topEdgeSensor.addEventListener('mouseenter', () => {
     if (Date.now() < suppressHoverUntil) return;
-    isHoveringTopZone = true;
-    window.notchApi.setMouseInteractive(true);
     clearTimeout(hoverLeaveTimer);
-    syncNotchClass();
-    if (config.expandOnHover !== false && !isExpanded) {
-      hoverEnterTimer = setTimeout(() => expandNotch(), 95);
-    }
+    window.notchApi.setMouseInteractive(true);
   });
 }
 
@@ -693,17 +688,15 @@ shell.addEventListener('mouseenter', () => {
   window.notchApi.setMouseInteractive(true);
   clearTimeout(hoverLeaveTimer);
   syncNotchClass();
-  if (config.expandOnHover !== false && !isExpanded) {
-    hoverEnterTimer = setTimeout(() => expandNotch(), 85);
-  }
 });
 
 shell.addEventListener('mouseleave', () => {
   clearTimeout(hoverEnterTimer);
-  hoverLeaveTimer = setTimeout(() => collapseNotch(), 260);
+  hoverLeaveTimer = setTimeout(() => collapseNotch(), 200);
 });
 
 shell.addEventListener('click', () => {
+  clearTimeout(hoverEnterTimer);
   if (!isExpanded) expandNotch();
 });
 
@@ -2148,20 +2141,25 @@ window.notchApi.onVisibilityToggle((data) => {
   syncNotchClass();
 });
 
-window.notchApi.onTopEdgeHover?.((inside) => {
-  if (inside) {
+window.notchApi.onTopEdgeHover?.((action) => {
+  if (action === 'peek' || action === true) {
     if (Date.now() < suppressHoverUntil) return;
     isHoveringTopZone = true;
     window.notchApi.setMouseInteractive(true);
     clearTimeout(hoverLeaveTimer);
     syncNotchClass();
+  } else if (action === 'expand') {
+    if (Date.now() < suppressHoverUntil) return;
+    isHoveringTopZone = true;
+    window.notchApi.setMouseInteractive(true);
+    clearTimeout(hoverLeaveTimer);
     if (config.expandOnHover !== false && !isExpanded) {
-      hoverEnterTimer = setTimeout(() => expandNotch(), 85);
+      expandNotch();
     }
   } else {
     clearTimeout(hoverEnterTimer);
     if (!isPinned) {
-      hoverLeaveTimer = setTimeout(() => collapseNotch(), 180);
+      hoverLeaveTimer = setTimeout(() => collapseNotch(), 160);
     }
   }
 });

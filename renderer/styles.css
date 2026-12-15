@@ -55,8 +55,8 @@ button, input {
   top: 0;
   left: 50%;
   transform: translateX(-50%);
-  width: 440px;
-  height: 7px;
+  width: 250px;
+  height: 3px;
   pointer-events: none;
   z-index: 10;
 }

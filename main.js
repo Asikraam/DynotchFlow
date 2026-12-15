@@ -791,8 +791,12 @@ function createWindow() {
     }
   });
 
-  // Top-edge & shell bounds hover detection via OS cursor position (cached display bounds)
+  // Top-edge & shell bounds smart hover detection (velocity + dwell anti-overshoot)
   let wasInsideZone = false;
+  let prevCursorPt = null;
+  let topTouchSinceMs = 0;
+  let calmInsideSinceMs = 0;
+  let expandDispatched = false;
   let cachedBounds = screen.getPrimaryDisplay().bounds;
   screen.on('display-metrics-changed', () => {
     try { cachedBounds = screen.getPrimaryDisplay().bounds; } catch {}
@@ -802,42 +806,89 @@ function createWindow() {
     try {
       const now = Date.now();
       const pt = screen.getCursorScreenPoint();
+      const speedPx = prevCursorPt
+        ? (Math.abs(pt.x - prevCursorPt.x) + Math.abs(pt.y - prevCursorPt.y))
+        : 0;
+      prevCursorPt = pt;
+      const isCalm = speedPx <= 14;
+
       const b = cachedBounds;
       const winX = Math.round(b.x + (b.width - WIN_W) / 2 + Number(config.offsetX || 0));
       const centerX = b.x + b.width / 2 + Number(config.offsetX || 0);
-      const touchTopBezel = pt.y <= b.y + 8 && Math.abs(pt.x - centerX) <= 210;
+      const pillH = Number(config.pillHeight || 40);
+
+      // Tight top-center bezel sensor (y <= 2px, width 250px) so Chrome tabs aren't snagged
+      const touchTopBezel = pt.y <= b.y + 2 && Math.abs(pt.x - centerX) <= 125;
 
       let insideShell = false;
       if (!currentShapeRect.hidden && currentShapeRect.width > 0 && currentShapeRect.height > 0) {
-        const sLeft = winX + currentShapeRect.x - 10;
-        const sRight = winX + currentShapeRect.x + currentShapeRect.width + 10;
-        const sBottom = b.y + currentShapeRect.y + currentShapeRect.height + 12;
+        const padX = isExpanded ? 10 : 4;
+        const padY = isExpanded ? 12 : 4;
+        const sLeft = winX + currentShapeRect.x - padX;
+        const sRight = winX + currentShapeRect.x + currentShapeRect.width + padX;
+        const sBottom = b.y + currentShapeRect.y + currentShapeRect.height + padY;
         insideShell = pt.x >= sLeft && pt.x <= sRight && pt.y >= b.y && pt.y <= sBottom;
       } else if (now < hoverDropHoldUntil) {
-        const pillH = Number(config.pillHeight || 40);
-        insideShell = Math.abs(pt.x - centerX) <= 210 && pt.y >= b.y && pt.y <= b.y + pillH + 24;
+        insideShell = Math.abs(pt.x - centerX) <= 145 && pt.y >= b.y && pt.y <= b.y + pillH + 10;
       }
 
-      if (touchTopBezel || insideShell) {
+      // Cancel grace hold immediately if cursor clearly dropped down into browser tabs/content
+      if (pt.y > b.y + pillH + 14 && !isExpanded) {
+        hoverDropHoldUntil = 0;
+      }
+
+      if (insideShell || (touchTopBezel && !currentShapeRect.hidden)) {
         setMouseIgnore(false);
       } else if (!isExpanded && now >= revealHoldUntil) {
         setMouseIgnore(true);
       }
 
-      if (touchTopBezel && (!wasInsideZone || currentShapeRect.hidden)) {
-        wasInsideZone = true;
-        hoverDropHoldUntil = now + 480;
-        if (win.getOpacity() !== 1) win.setOpacity(1);
-        sendToRenderer('bridge:top-edge-hover', true);
-      } else if (insideShell) {
+      // Stage 1: Auto-Hide Top Edge -> Peek slim pill only after brief intentional dwell at y <= 2px
+      if (touchTopBezel && currentShapeRect.hidden) {
+        if (isCalm) {
+          if (!topTouchSinceMs) topTouchSinceMs = now;
+          if (now - topTouchSinceMs >= 110) {
+            wasInsideZone = true;
+            hoverDropHoldUntil = now + 320;
+            calmInsideSinceMs = now;
+            expandDispatched = false;
+            setMouseIgnore(false);
+            if (win.getOpacity() !== 1) win.setOpacity(1);
+            sendToRenderer('bridge:top-edge-hover', 'peek');
+          }
+        } else {
+          topTouchSinceMs = 0;
+        }
+        return;
+      }
+      topTouchSinceMs = 0;
+
+      // Stage 2: Cursor inside visible pill -> require 380ms calm dwell before expanding to 524x266
+      if (insideShell || touchTopBezel) {
         wasInsideZone = true;
         revealHoldUntil = 0;
-      } else if (!touchTopBezel && !insideShell && (wasInsideZone || isExpanded) && now >= hoverDropHoldUntil && now >= revealHoldUntil) {
-        wasInsideZone = false;
-        sendToRenderer('bridge:top-edge-hover', false);
+        if (!isExpanded) {
+          if (isCalm) {
+            if (!calmInsideSinceMs) calmInsideSinceMs = now;
+            if (!expandDispatched && config.expandOnHover !== false && (now - calmInsideSinceMs) >= 380) {
+              expandDispatched = true;
+              sendToRenderer('bridge:top-edge-hover', 'expand');
+            }
+          } else {
+            // Moving quickly across the pill toward Chrome tabs -> reset dwell timer
+            calmInsideSinceMs = 0;
+          }
+        }
+      } else {
+        calmInsideSinceMs = 0;
+        expandDispatched = false;
+        if ((wasInsideZone || isExpanded) && now >= hoverDropHoldUntil && now >= revealHoldUntil) {
+          wasInsideZone = false;
+          sendToRenderer('bridge:top-edge-hover', 'leave');
+        }
       }
     } catch {}
-  }, 75);
+  }, 60);
 
   // Periodic ensure always-on-top over Windows shell/taskbar
   setInterval(() => {

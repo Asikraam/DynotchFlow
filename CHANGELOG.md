@@ -2,6 +2,12 @@
 
 All notable changes to **DynotchFlow** are documented in this file.
 
+## [1.0.7] — 2026-12-15
+### Fixed & Improved
+- **Smart Hover Dwell (`380ms`) & Cursor Velocity Filter (`main.js`, `renderer/app.js`):** Prevents accidental Dynamic Island expansion when moving across Chrome/Edge browser tabs. Fast cursor sweeps (`|dx| + |dy| > 14px` per `60ms`) reset the dwell timer, requiring `380ms` of calm hover before expanding to `524×266` (while clicking the pill still expands instantaneously in `0ms`).
+- **Tightened Top-Bezel Auto-Hide Sensor & Peek Pill (`main.js`, `renderer/styles.css`, `renderer/app.js`):** Narrowed the auto-hide reveal zone from `y <= 8px, 420px wide` → `y <= 2px, 250px wide` (`±125px`), showing only the compact pill (`peek`) after `110ms` of bezel contact before expanding on calm dwell or click, and canceling grace hold immediately if the cursor moves down into browser tabs.
+- **1-Click Windows Notification Setup & Installer Hardening (`NotchBridge.cs`, `main.js`, `preload.js`, `renderer/`, `scripts/install.ps1`):** Added automatic `ToastEnabled = 1` check, a 1-click **`Win Notif`** button in Settings (`ms-settings:notifications`), and hardened `scripts/install.ps1` against `C:\Windows\System32` admin runs and skipped Electron postinstalls.
+
 ## [1.0.6] — 2026-12-09
 ### Added & Fixed
 - **Zero-Bloat Windows Notification Mirroring with Real Brand Logos & Adaptive Island Themes (`NotchBridge.cs`, `main.js`, `renderer/`):** Reads Windows Notification Center (`wpndatabase.db` + 48-byte `-shm` WAL header) read-only via Windows' built-in `System32\winsqlite3.dll` (zero npm packages, zero MSIX, zero extra RAM; settled idle RAM remains `~18–30 MB`). Mirrors **WhatsApp Desktop/Web**, **Google Gemini**, **Discord**, **Telegram**, **Antigravity**, **ChatGPT**, **Gmail**, **Outlook**, **Instagram**, **YouTube**, **Slack**, and **Teams** with authentic inline SVG brand icons, bouncy jelly-drop physics (`notch-jelly-pop`), icon wiggle + sonar pulse ring, adaptive radial island glow matching each brand's palette, countdown bar, click-to-dismiss, fullscreen respect, and a 3-mode Settings selector (**`Full`** banner, **`Sender`** compact pill, or **`Minimal`** tiny app-only pill).
